@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:">
-<title>DeadSpace2Port · Latter_Brilliant compat · R0.9.5</title>
+<title>DeadSpace2Port · Latter_Brilliant compat · R0.9.6</title>
 <style>
 *{box-sizing:border-box}
 :root{--ink:#f1fafc;--faded:#b0c6cf;--line:#304858;--gold:#ffc073;--aqua:#71efe1;background:#07131d;color:var(--ink);font:17px/1.58 system-ui,'Segoe UI','Microsoft YaHei',sans-serif}
@@ -45,7 +45,7 @@ footer{color:var(--faded);padding-top:16px}
 </head>
 <body>
 <main>
-<header><small>DEADSPACE2PORT　/　R0.9.5</small><button id="lang" type="button" lang="en">English</button></header>
+<header><small>DEADSPACE2PORT　/　R0.9.6</small><button id="lang" type="button" lang="en">English</button></header>
 <h1>Latter_Brilliant compat</h1>
 <p id="start"></p>
 <div id="diagram"></div>
@@ -55,7 +55,7 @@ footer{color:var(--faded);padding-top:16px}
 <nav id="switches"><button type="button"></button><button type="button"></button><button type="button"></button><button type="button"></button></nav>
 <p id="detail" aria-live="polite"></p>
 <div id="details"></div>
-<footer><span id="motion"></span><span>0.85.5</span></footer>
+<footer><span id="motion"></span><span>0.85.6</span></footer>
 <noscript>请打开随正式版发布的中文或英文 PNG 操作图。Open either of the PNG quick guides from this release.</noscript>
 </main>
 <div id="print"></div>
@@ -79,13 +79,13 @@ const copy = {
     ],
     sections:[
       ['开火、换弹与副模式','右半屏轻点举枪。瞄准后再点或按住右侧空白处开火，点「退瞄」收枪。点弹药数字换弹。','根据当前武器，瞄准时点「切换」或「副模式」使用副功能。等按钮显示后再点。'],
-      ['静滞、念力与补血','解锁后瞄准目标，点静滞能量表施放静滞。对准可抓取的物体点「念力」，抓住后点右侧空白处投掷，点「解除」放下。','受伤且有医疗包时，可点角色背部的生命条区域补血。'],
+      ['静滞、念力与补血','解锁后瞄准目标，点静滞能量表施放静滞。对准可抓取的物体点「念力」，默认点右侧空白处投掷，点「解除」放下。开启「念力持物锁定」后，右侧只转镜头。停下连点，等念力键显示「投掷」再点。左上角可收取或长按放下。','受伤且有医疗包时，可点角色背部的生命条区域补血。'],
       ['RIG、换枪与指路','点右上角 RIG 展开背包、暂停和手柄等入口。长按 RIG 后松手即可指路。','从 RIG 往屏幕内侧拖出武器扇形，移到已装备的武器槽再松手切换。'],
       ['无重力下怎么起飞？','在允许起飞的区域点 RIG，选择「起飞／降落」。进入飞行后，交互键在右下方。用「回正」调整朝向，再点「起飞／降落」着地。地面按住交互用于蓄力。'],
       ['存档、商店与退出','在存档站等十字键出现后选槽。A 保存或确认，B 取消或退出，Y 打开删除确认。商店里快速双击同一商品打开购买确认。','先保存进度。Android 两秒内按两次系统返回。iOS 在触控层隐藏时用双指长按约一秒，选择返回启动器。'],
       ['动作不对时怎么排查？','先确认选中的是 Latter_Brilliant compat，观察左上角文字和当前是否正在飞行。如果显示上下箭头，请靠近目标，抬起手指，再试一次。','复现后记下设备、系统、时间、章节或存档槽、当时显示的按键。下次启动前在 Android 选择「导出诊断包 → 对应时间 → 保存到下载」，iOS 选择「帮助与日志 → 导出诊断」。核对后私下发送。']
     ],
-    motion:'固定触控预设 · 体感操作暂未接入'
+    motion:'转向默认增强，可在设置中改为标准或原版。陀螺仪默认关闭。'
   },
   en: {
     start:'On Android open Game settings → Controls → Control scheme. On iOS find the control scheme in Settings. Select Latter_Brilliant compat and save. SomJs is the default.',
@@ -102,13 +102,13 @@ const copy = {
     ],
     sections:[
       ['Fire, reload and alternate fire','Tap open space on the right to aim. Once your weapon is up, tap or hold there to fire. Tap Lower to stop aiming. Tap the ammo count to reload.','Depending on the weapon, tap Switch or Alt fire while aiming. Wait for the button to appear.'],
-      ['Stasis, Kinesis and healing','Once unlocked, aim and tap the stasis gauge to fire a charge. Face a usable object and tap Kinesis to grab it. Tap open space on the right to throw or Release to drop.','If injured and carrying a med pack, tap the health bar on your character’s back to heal.'],
+      ['Stasis, Kinesis and healing','Once unlocked, aim and tap the stasis gauge to fire a charge. Face a usable object and tap Kinesis to grab it. By default, tap an empty area on the right to throw or Release to drop. With Kinesis lock on, right-side swipes only turn the camera. Stop tapping and wait for Throw on the Kinesis button. Tap Collect or hold Drop at the top left.','If injured and carrying a med pack, tap the health bar on your character’s back to heal.'],
       ['RIG, weapon selection and Locator','Tap RIG in the upper right for inventory, pause and the gamepad layout. Hold RIG and release it to use Locator.','Drag inward from RIG to open the weapon fan. Release over an equipped weapon slot to select it.'],
       ['How do I take off in zero-G?','In an area that allows flight, tap RIG and then Take off / Land. In flight the Interact button moves to the lower right. Tap Recenter to straighten up, then Take off / Land to land. On the ground Hold Interact is for charging an interaction.'],
       ['Saves, shops and exiting','At a save station, wait for the D-pad, then choose a slot. A saves or confirms, B cancels or exits, and Y opens the delete prompt. Double-tap the same item in a shop to open the purchase prompt.','Save before leaving. Press Android Back twice within two seconds. On iOS, with the touch layer hidden, hold two fingers on the screen for about a second and choose the return-to-launcher action.'],
       ['If a gesture does something unexpected','Check the selected preset, the text on the upper-left control and whether you are in flight. If you still see swipe arrows, move closer, lift your finger and try again.','Note the device, OS, local time, chapter or slot and visible prompt. Before another run, choose Export diagnostics → affected session → Downloads on Android or Help & Logs → Share Logs on iOS. Review the report before sharing privately.']
     ],
-    motion:'Fixed touch preset · Motion controls are pending'
+    motion:'Swipes default to Boosted. Try Standard or Original for slower turns. Gyroscope starts off.'
   }
 };
 let language=location.hash==='#zh'?'zh':location.hash==='#en'?'en':navigator.language.toLowerCase().startsWith('zh')?'zh':'en';

@@ -1,0 +1,1671 @@
+--- a/ios/DS2CompactPad.m
++++ b/ios/DS2CompactPad.m
+@@ -1,6 +1,13 @@
+ #import "ios_ui.h"
+ #import "DS2UILanguage.h"
+ #import "ios_motion.h"
++#import <CoreMotion/CoreMotion.h>
++extern NSDictionary *DS2LookOptions(void);
++extern int ds2_mobile_drag(float,float,int,int);
++extern void ds2_mobile_gyro(double,float,float,int,int,float,float);
++extern void ds2_mobile_clear(void);
++extern int flight_drag91(float,float,int,int);
++extern void flight_gyro91(double,float,float,int,int,float,float);
+ #import "DS2TouchPolicy.h"
+ #import "DS2TouchProfile.h"
+ #import "DS2TouchMeter.h"
+@@ -21,7 +28,7 @@
+     TouchInventory, TouchLocator, TouchPause, TouchPad, TouchTakeoff,
+     TouchRecenter, TouchPanel, TouchWorld, TouchOut, TouchSlot0=32, TouchSlot1, TouchSlot2, TouchSlot3,
+     TouchPanelUp=48, TouchPanelDown, TouchPanelLeft, TouchPanelRight, TouchPanelConfirm,
+-    TouchPanelCancel, TouchPanelPrev, TouchPanelNext, TouchPanelShop, TouchPanelPacks, TouchPanelSafe, TouchReload, TouchStasisKey, TouchStandbyAmmo, TouchPanelDelete, TouchSaveHide
++    TouchPanelCancel, TouchPanelPrev, TouchPanelNext, TouchPanelShop, TouchPanelPacks, TouchPanelSafe, TouchReload, TouchStasisKey, TouchStandbyAmmo, TouchPanelDelete, TouchSaveHide, TouchBenchReset96, TouchThrow96, TouchCollect96, TouchLower96
+ };
+ typedef struct {
+     TouchControl control;
+@@ -84,7 +91,7 @@
+ @property(nonatomic) CGPoint start,last;
+ @property(nonatomic) CFTimeInterval pressed;
+ @property(nonatomic) int direction,slot,button,token,context,shopTop,shopCount,holdSource;
+-@property(nonatomic) BOOL moved,aimed,linked,pointPending,motionOnly;
++@property(nonatomic) BOOL moved,aimed,linked,pointPending,motionOnly,carryArmed;
+ @end
+ @implementation DS2GestureContact
+ @end
+@@ -99,6 +106,14 @@
+     CGRect _safe;
+     CGFloat _unit;
+     NSDictionary *_profile,*_sensitivity;
++    CMMotionManager *_gyroSource;
++    NSUInteger _gyroEpoch;
++    int _lookStyle,_gyroMode,_lookPath;
++    float _lookSignX,_lookSignY,_gyroGain;
++    BOOL _gyroRunning,_gyroUnavailable,_protectCarry;
++    int _flightSpeed,_carrySpeed;
++    int32_t _heldLink;
++    CFTimeInterval _throwAfter,_carryBusy,_linkLostAt,_collectUntil;
+     UISelectionFeedbackGenerator *_feedback;
+     CFTimeInterval _lastLook,_castEnds,_meleeUntil;
+     unsigned _touchContext,_savePhase;
+@@ -136,6 +151,13 @@
+         _dv=dv;_latterBrilliant=latterBrilliant;
+         _profile=latterBrilliant?DS2LatterBrilliantProfile():DS2ReadTouchProfile(dv);
+         _sensitivity=DS2ReadTouchSensitivity();
++        NSDictionary *look=DS2LookOptions();
++        _lookStyle=[look[@"directLook"] intValue];_gyroMode=[look[@"gyroMode"] intValue];
++        _gyroGain=[look[@"gyroSpeed"] floatValue]*.01f;
++        _flightSpeed=[look[@"flightSensitivity"] intValue];_carrySpeed=[look[@"kinesisSensitivity"] intValue];
++        _protectCarry=[look[@"kinesisLock"] boolValue];
++        _lookSignX=[look[@"invertX"] boolValue]?-1:1;
++        _lookSignY=[look[@"invertY"] boolValue]?-1:1;
+         _feedback=[UISelectionFeedbackGenerator new];
+         _pane=-1;
+         _targetTab=-1;
+@@ -213,7 +235,58 @@
+         fabs(p.x-CGRectGetMidX(self.bounds))<.34*self.bounds.size.height&&
+         p.y>.205*self.bounds.size.height&&p.y<.815*self.bounds.size.height;
+ }
++-(BOOL)mobileLookReady{
++    return self.window && !self.hidden && UIApplication.sharedApplication.applicationState==UIApplicationStateActive &&
++        !_manual && !_actorGap && !_keepingGameplay && !_expanded && !_savePhase &&
++        !(_touchContext&DS2ShowMenu) && _pane==0 && _state[0] &&
++        !(_state[1]&0x40000000) && (!_state[3]||_aim) && _aim==(_state[2]!=0);
++}
++-(void)mobileLookEnd{
++    if(_gyroRunning){
++        [_gyroSource stopDeviceMotionUpdates];
++        ++_gyroEpoch;
++        _gyroRunning=NO;
++    }
++    if(_lookPath){ds2_mobile_clear();_lookPath=0;}
++}
++-(void)mobileLookUpdate{
++    int path=[self mobileLookReady]?(_floating?(_aim?4:3):(_aim?2:1)):0;
++    if(path!=_lookPath){[self mobileLookEnd];_lookPath=path;}
++    if(!path||!_gyroMode||(_gyroMode==1&&!_aim)||_gyroUnavailable||_gyroRunning)return;
++    if(!_gyroSource)_gyroSource=[CMMotionManager new];
++    if(!_gyroSource.deviceMotionAvailable){
++        ios_trace("[look] gyro unavailable");
++        _gyroUnavailable=YES;return;
++    }
++    _gyroSource.deviceMotionUpdateInterval=1./100.;
++    const NSUInteger epoch=++_gyroEpoch;
++    __weak DS2CompactPad *weakSelf=self;
++    _gyroRunning=YES;
++    [_gyroSource startDeviceMotionUpdatesUsingReferenceFrame:CMAttitudeReferenceFrameXArbitraryZVertical
++        toQueue:NSOperationQueue.mainQueue withHandler:^(CMDeviceMotion *motion,NSError *error){
++        DS2CompactPad *pad=weakSelf;
++        if(!pad||epoch!=pad->_gyroEpoch||!pad->_gyroRunning)return;
++        if(error){
++            ios_trace("[look] gyro error=%ld",(long)error.code);
++            pad->_gyroUnavailable=YES;[pad mobileLookEnd];return;
++        }
++        if(!motion||![pad mobileLookReady]||pad->_lookPath!=path||pad->_floating!=(path>=3)||pad->_aim!=(path==2||path==4))return;
++        const double age=NSProcessInfo.processInfo.systemUptime-motion.timestamp;
++        if(age>.10||age<-.02)return;
++        UIInterfaceOrientation o=pad.window.windowScene.interfaceOrientation;
++        int rot=o==UIInterfaceOrientationLandscapeRight?1:o==UIInterfaceOrientationLandscapeLeft?3:
++                o==UIInterfaceOrientationPortraitUpsideDown?2:o==UIInterfaceOrientationPortrait?0:-1;
++        CMRotationRate rate=motion.rotationRate;
++        (path>=3?flight_gyro91:ds2_mobile_gyro)(motion.timestamp,(float)rate.x,(float)rate.y,rot,pad->_aim,
++                        pad->_lookSignX*pad->_gyroGain,pad->_lookSignY*pad->_gyroGain);
++    }];
++}
++-(void)dealloc{
++    [_gyroSource stopDeviceMotionUpdates];
++}
++
+ -(void)reset{
++    [self mobileLookEnd];
+     [self releaseHoldInteractions];
+     [_contacts removeAllObjects];
+     if(_focusGoal) som_focus(NULL,0,0);
+@@ -221,6 +294,7 @@
+     ds2_touch_meter_enable(0);
+     _move=(DS2Motion){0};_aim=_expanded=NO;_targetCount=0;_layoutReady=NO;
+     _recenter=_pendingAction=_meleeAction=0;
++    _heldLink=0;_throwAfter=_carryBusy=_linkLostAt=_collectUntil=0;
+     _fireUntil=_zeroUntil=_aimUntil=_routeUntil=_routeNext=_castEnds=_lastLook=_meleeUntil=_buyBlocked=0;
+     memset(_buttonUntil,0,sizeof _buttonUntil);
+     for(unsigned i=0;i<128;i++)if(_keyUntil[i]){void_input_key(i,0);_keyUntil[i]=0;}
+@@ -245,12 +319,83 @@
+     if(!_keyUntil[key])void_input_key(key,1);
+     _keyUntil[key]=tickTime()+duration;
+ }
++// A grab and a throw must start on separate contacts. Preserve walking
++// and motion, even when the game briefly reports a stale held-object link.
++static int32_t carryLink96(const int32_t *s){
++    return (!s[0]||(s[1]&0x40200000)||s[4])?0:s[3];
++}
++static BOOL carryButton96(TouchControl key){
++    return key>=TouchThrow96&&key<=TouchLower96;
++}
++static BOOL canCarry96(TouchControl key,double hold,BOOL armed,BOOL moved,BOOL inside,int32_t start,int32_t held,int32_t live){
++    return start&&start==held&&live==held&&armed&&!moved&&inside&&
++        (key==TouchLower96?hold>=.48:(key==TouchThrow96||key==TouchCollect96)&&hold<.325);
++}
++-(BOOL)carryChanged96{
++    if(!_protectCarry||_pane!=0||_keepingGameplay)return NO;
++    unsigned raw[DS2TouchWords];som_read(raw);
++    return carryLink96((const int32_t *)raw)!=_heldLink;
++}
++-(void)updateCarry96:(CFTimeInterval)now{
++    int32_t next=_protectCarry&&_pane==0&&!_manual&&!_keepingGameplay?carryLink96(_state):0;
++    BOOL lost=_heldLink&&!next;
++    if(lost&&_pane==0&&!_manual&&!_keepingGameplay&&_state[2]&&_aim){
++        if(!_linkLostAt){
++            _linkLostAt=now;
++            for(DS2GestureContact *f in _contacts.objectEnumerator)f.carryArmed=NO;
++        }
++        if(now-_linkLostAt<.17)return;
++    }
++    if(next&&_linkLostAt)_throwAfter=now+.35;
++    _linkLostAt=0;
++    if(next==_heldLink)return;
++    if(lost&&now<=_collectUntil&&[_profile[@"kinesisDisarm"] boolValue])_aim=NO;
++    _heldLink=next;_throwAfter=now+.35;_collectUntil=_carryBusy=0;
++    _pendingAction=_meleeAction=_routeSteps=0;
++    _routeUntil=_routeNext=_castEnds=_fireUntil=_zeroUntil=0;_expanded=NO;
++    [self releaseHoldInteractions];
++    memset(_buttonUntil,0,sizeof _buttonUntil);
++    for(unsigned i=0;i<128;i++)if(_keyUntil[i]){void_input_key(i,0);_keyUntil[i]=0;}
++    for(DS2GestureContact *f in _contacts.objectEnumerator){
++        if(f.control==TouchMove)continue;
++        f.button=0;f.carryArmed=NO;f.motionOnly=YES;
++        if(f.control!=TouchLook)f.control=TouchNone;
++    }
++    _targetCount=0;[self setNeedsDisplay];
++}
++-(void)paintCarry96{
++    CGFloat u=_unit/_safe.size.width,v=_unit/_safe.size.height;
++    NSDictionary *tk=_profile[@"buttons"][@"tk"];
++    CGFloat x=tk[@"x"]?[tk[@"x"] doubleValue]:.77,y=tk[@"y"]?[tk[@"y"] doubleValue]:.80;
++    x=bound(x,.81*u,1-.81*u);y=bound(y,x<5.25*u?1.96*v:.61*v,1-.61*v);
++    [self button:TouchThrow96 command:0 text:tickTime()<_throwAfter?label(@"已吸住",@"Held"):label(@"念力投掷",@"Throw") x:x y:y w:1.52 h:1.12];
++    [self button:TouchCollect96 command:0 text:label(@"收取",@"Collect") x:1.02*u y:.68*v w:1.77 h:.96];
++    [self button:TouchLower96 command:0 text:label(@"长按放下",@"Hold to drop") x:3.20*u y:.68*v w:2.28 h:.96];
++}
++-(void)finishCarry96:(DS2GestureContact *)f at:(CFTimeInterval)now state:(const int32_t *)s{
++    if(f.control==TouchThrow96)_throwAfter=now+.35;
++    if(_linkLostAt||now<_carryBusy||!_aim||!s[2]||!self.window||self.hidden||
++       UIApplication.sharedApplication.applicationState!=UIApplicationStateActive)return;
++    BOOL inside=NO;
++    for(NSUInteger i=0;i<_targetCount;i++)if(_targets[i].control==f.control&&CGRectContainsPoint(_targets[i].hit,f.last))inside=YES;
++    if(!canCarry96(f.control,now-f.pressed,f.carryArmed,f.moved,inside,f.token,_heldLink,carryLink96(s)))return;
++    _collectUntil=0;
++    if(f.control==TouchLower96)_aim=NO;
++    else if(f.control==TouchThrow96)_fireUntil=now+.106;
++    else{[self pulse:DS2A duration:.106];_collectUntil=now+.6;}
++    _carryBusy=_throwAfter=now+.35;
++}
++
++
+ -(void)publishCompact:(CFTimeInterval)now{
+     if(self.hidden||!self.window||_manual)return;
+     unsigned currentSave=[self savePhaseNow];
+     if(currentSave!=_savePhase||currentSave==DS2SaveOpening){
+         void_input_touchpad_set(1,0,0,0,0,0,0,0);return;
+     }
++    if([self carryChanged96]){
++        void_input_touchpad_set(1,0,_aim?255:0,0,_move.x,_move.y,0,0);return;
++    }
+     uint32_t bits=0;BOOL fire=now<_fireUntil;
+     for(unsigned i=0;i<16;i++)if(_buttonUntil[i]>now)bits|=1u<<i;
+     for(DS2GestureContact *f in _contacts.objectEnumerator){
+@@ -261,13 +406,14 @@
+     }
+     if(!_dv&&_aim&&_state[2]){
+         for(DS2GestureContact *f in _contacts.objectEnumerator)
+-            if(f.control==TouchLook&&f.aimed&&!f.moved&&!f.linked&&now-f.pressed>=[_profile[@"holdMs"] doubleValue]/1000.)fire=YES;
++            if(!_heldLink&&!f.motionOnly&&f.control==TouchLook&&f.aimed&&!f.moved&&!f.linked&&now-f.pressed>=[_profile[@"holdMs"] doubleValue]/1000.)fire=YES;
+     }
+     if(_move.sprint&&!_aim&&!_state[3])bits|=DS2LB;
+     void_input_touchpad_set(1,bits,_aim?255:0,fire?255:0,_move.x,_move.y,0,now<_zeroUntil?_recenter:0);
+ }
+ -(void)sample{
+     if(self.hidden||!self.window||UIApplication.sharedApplication.applicationState!=UIApplicationStateActive){
++        [self mobileLookEnd];
+         if([self holdInteractionActive])[self reset];
+         ds2_touch_meter_enable(0);return;
+     }
+@@ -312,6 +458,8 @@
+         }else if(_manual){_manual=NO;[self setNeedsLayout];}
+     }
+     if(!_keepingGameplay)memcpy(_state,state,sizeof state);
++    [self updateCarry96:now];
++    [self mobileLookUpdate];
+     if(_manual)return;
+     if(_savePhase){[self publishCompact:now];[self setNeedsDisplay];return;}
+     for(unsigned i=0;i<128;i++)if(_keyUntil[i]&&_keyUntil[i]<=now){
+@@ -323,7 +471,7 @@
+     }
+     if(_routeUntil&&now>=_routeUntil)_routeUntil=0;
+     if(_routeUntil&&_routeSteps&&now>=_routeNext){void_input_mouse_wheel(120);--_routeSteps;_routeNext=now+1.05;}
+-    if(_aim&&!_state[2]&&now>=_aimUntil)_aim=NO;
++    if(!_heldLink&&_aim&&!_state[2]&&now>=_aimUntil)_aim=NO;
+     NSDictionary *buttons=_profile[@"buttons"];
+     unsigned trackMask=_pane==0&&_aim&&_state[2]&&!_expanded
+         ? ((!buttons[@"gauge"][@"x"]?1u:0u)|(!buttons[@"ammo"][@"x"]?2u:0u)) : 0u;
+@@ -502,6 +650,8 @@
+     if(arrows&DS2Right)[self button:TouchPanelRight command:DS2Right text:@"→" x:x+dx y:y w:.83 h:.83];
+     [self button:TouchPanelCancel command:DS2B text:cancel x:.80 y:.90 w:1.48 h:.88];
+     if(confirm)[self button:TouchPanelConfirm command:DS2A text:confirm x:.92 y:.90 w:1.48 h:.88];
++    if(_pane==2&&(ds2_touch_page(_state)==DS2ListPage||ds2_touch_page(_state)==DS2TreePage))
++        [self button:TouchBenchReset96 command:DS2Y text:label(@"Y 重置",@"Y Reset") x:.92 y:.755 w:1.48 h:.88];
+     if(_pane==3&&(_subpage==DS2ShopPage||_subpage==DS2ChooserPage)){
+         NSArray *tabs=@[label(@"商店",@"Shop"),label(@"物品栏",@"Inventory"),label(@"保险箱",@"Safe")];
+         for(int i=0;i<3;i++)
+@@ -520,6 +670,7 @@
+     if(_manual){[self button:TouchPad text:label(@"小巧思",@"Compact") x:.50 y:.93 w:1.7];return;}
+     if(_savePhase){[self paintSaveMenu];return;}
+     if(_pane!=0){[self paintMenu];return;}
++    if(_heldLink){[self paintCarry96];return;}
+     for(DS2GestureContact *f in _contacts.objectEnumerator){
+         if(!f.moved||(f.control!=TouchRig&&f.control!=TouchLocator))continue;
+         int hx=f.start.x<CGRectGetMidX(self.bounds)?1:-1,hy=f.start.y<CGRectGetMidY(self.bounds)?1:-1;
+@@ -669,13 +820,23 @@
+     }
+     for(UITouch *t in touches){
+         CGPoint p=[t locationInView:self];TouchTarget key=[self target:p];
++        BOOL changed=[self carryChanged96];
++        if(changed||(_heldLink&&!carryButton96(key.control))||(!_heldLink&&carryButton96(key.control)))
++            key=(TouchTarget){.control=p.x<CGRectGetMidX(self.bounds)?TouchMove:TouchLook};
+         if(key.control==TouchNone||[self owns:key.control]||[self owns:TouchRig])continue;
+         if((key.control==TouchUse||key.control==TouchWorld)&&[self holdInteractionActive])continue;
+         if(key.control==TouchRig)[self releaseHoldInteractions];
+         DS2GestureContact *f=[DS2GestureContact new];
+         f.control=key.control;f.start=f.last=p;f.pressed=tickTime();f.slot=_state[16];
+         f.aimed=_aim;f.linked=_state[3]!=0;f.token=_state[21];
+-        f.context=_pane;f.motionOnly=_keepingGameplay;
++        f.context=_pane;f.motionOnly=_keepingGameplay||changed||(_heldLink&&!carryButton96(f.control));
++        if(carryButton96(f.control)){
++            f.token=_heldLink;
++            f.carryArmed=!_linkLostAt&&f.pressed>=_carryBusy&&![self owns:TouchThrow96]&&![self owns:TouchCollect96]&&![self owns:TouchLower96];
++            if(f.control==TouchThrow96){
++                f.carryArmed=f.carryArmed&&f.pressed>=_throwAfter;_throwAfter=f.pressed+.35;
++            }
++        }
+         if(_pane>=2){
+             f.shopTop=_state[34];f.shopCount=_state[40];f.pointPending=_focusGoal!=0;
+             int item=key.control==TouchPanel?ds2_touch_station_hit(_state,p.x,p.y,self.bounds.size.width,self.bounds.size.height):0;
+@@ -703,9 +864,12 @@
+         if(hypot(x,y)>.75*_unit)[self releaseHoldInteraction:f];
+         f.last=p;return;
+     }
+-    BOOL previous=f.moved;
++    BOOL previous=f.moved,beganInLook=f.control==TouchLook||f.control==TouchWorld||f.control==TouchThrow96;
+     if(hypot(x,y)>_unit*(f.control==TouchLook?.035:f.control==TouchRig?.24:.18))f.moved=YES;
+     if(f.control==TouchPanel&&f.moved&&!previous)[self cancelPointSelection];
++    if(f.control==TouchThrow96&&f.moved){
++        f.control=[self owns:TouchLook]?TouchNone:TouchLook;f.motionOnly=YES;f.carryArmed=NO;
++    }
+     if(f.moved&&(f.control==TouchWorld||f.control==TouchOut||f.control==TouchAmmo||f.control==TouchStandbyAmmo||f.control==TouchHeal||f.control==TouchStasis)){
+         TouchControl move=f.start.x<CGRectGetMidX(self.bounds)?TouchMove:TouchLook;
+         f.control=[self owns:move]?TouchNone:move;
+@@ -725,7 +889,16 @@
+         _lastLook=tickTime();
+         CGFloat multiplier=2.0*ds2_touch_gain([_sensitivity[@"normal"] intValue])/MAX(1,self.bounds.size.height);
+         if(_aim)multiplier*=1.5*ds2_touch_gain([_sensitivity[@"aim"] intValue]);
+-        ios_swipe((p.x-last.x)*multiplier,(last.y-p.y)*multiplier);
++        int overrideSpeed=_state[3]?_carrySpeed:(_floating?_flightSpeed:0);
++        if(overrideSpeed)multiplier=2.0*ds2_touch_gain(overrideSpeed)*(_aim?1.5:1)/MAX(1,self.bounds.size.height);
++        BOOL direct=_lookStyle&&[self mobileLookReady];
++        BOOL sent=NO;
++        if(direct){
++            // Sliding out of a button starts a new drag at the current contact.
++            CGFloat g=ds2_touch_gain(overrideSpeed?:[_sensitivity[(_aim||_state[3])?@"aim":@"normal"] intValue])/MAX(1,self.bounds.size.height);
++            sent=!beganInLook||(_floating?flight_drag91:ds2_mobile_drag)((p.x-last.x)*g*_lookSignX,(p.y-last.y)*g*_lookSignY,_aim,_lookStyle);
++        }
++        if(!sent)ios_swipe((p.x-last.x)*multiplier,(last.y-p.y)*multiplier);
+     }
+     f.last=p;
+ }
+@@ -756,6 +929,10 @@
+ -(void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event{
+     if([self savePhaseNow]!=_savePhase)[self sample];
+     if(_manual){[super touchesCancelled:touches withEvent:event];return;}
++    if(_heldLink){
++        _fireUntil=0;memset(_buttonUntil,0,sizeof _buttonUntil);_throwAfter=tickTime()+.35;
++        for(DS2GestureContact *f in _contacts.objectEnumerator)f.carryArmed=NO;
++    }
+     for(UITouch *t in touches){
+         DS2GestureContact *f=[_contacts objectForKey:t];
+         if(f.control==TouchMove)_move=(DS2Motion){0};
+@@ -836,6 +1013,10 @@
+     if(live!=f.context||live!=_pane||(live==0&&_floating!=(state[5]!=0))||
+        (live==1&&state[22]!=_subpage)||(live>1&&(state[20]!=_ticket||state[32]!=_subpage||state[33]!=_tab))){
+         return;
++    }
++    if(live==0&&_protectCarry){
++        if(carryButton96(f.control)){[self finishCarry96:f at:now state:state];return;}
++        if(_heldLink||carryLink96(state))return;
+     }
+     if(quickRawTap){[self pulse:DS2A duration:.098-hold];return;}
+     if(f.control==TouchLook){
+@@ -874,6 +1055,11 @@
+             switch(f.control){
+                 case TouchPanelConfirm: if(!f.pointPending&&!_focusGoal&&!_gridGoal) command=DS2A;break;
+                 case TouchPanelCancel: command=DS2B;break;
++                case TouchBenchReset96:
++                    if(live==2&&(ds2_touch_page(state)==DS2ListPage||ds2_touch_page(state)==DS2TreePage)){
++                        [self cancelPointSelection];_gridGoal=0;command=DS2Y;
++                    }
++                    break;
+                 case TouchPanelPrev: command=DS2LB;break;
+                 case TouchPanelNext: command=DS2RB;break;
+                 case TouchPanelUp:case TouchPanelDown:case TouchPanelLeft:case TouchPanelRight:
+--- a/ios/DS2Preferences.h
++++ b/ios/DS2Preferences.h
+@@ -6,4 +6,6 @@
+ extern int r34_get(int);
+ void DS2OpenPreferences(UIViewController *owner,NSInteger page,void (^close)(void));
+ NSString *DS2Summary(void);
+-BOOL DS2Prepare(DS2Packs *packs);
+\ No newline at end of file
++BOOL DS2Prepare(DS2Packs *packs);
++void DS2MigrateAA(void);
++BOOL DS2ShowAANotice(UIViewController *owner,void (^done)(void));
+--- a/ios/DS2Preferences.m
++++ b/ios/DS2Preferences.m
+@@ -3,6 +3,32 @@
+ #import "DS2GitHub.h"
+ #import "DS2UILanguage.h"
+ static NSString *const domain=@"DS2.Launcher.34";
++// Keep the migration marker outside the settings dictionary. Saving and
++// resetting individual pages must not turn a later FXAA choice into an upgrade.
++static void migrateAA(NSUserDefaults *u){
++    if([u boolForKey:@"DS2.SMAA96"])return;
++    NSDictionary *saved=[u dictionaryForKey:domain];
++    if([saved[@"fxaa"] isEqual:@1]||(!saved[@"fxaa"]&&saved.count)){
++        NSMutableDictionary *after=[saved mutableCopy];
++        after[@"fxaa"]=@2;
++        [u setObject:after forKey:domain];
++        [u setBool:YES forKey:@"DS2.SMAA96.notice"];
++    }
++    [u setBool:YES forKey:@"DS2.SMAA96"];
++}
++void DS2MigrateAA(void){migrateAA(NSUserDefaults.standardUserDefaults);}
++BOOL DS2ShowAANotice(UIViewController *owner,void (^done)(void)){
++    NSUserDefaults *u=NSUserDefaults.standardUserDefaults;
++    if(![u boolForKey:@"DS2.SMAA96.notice"]||owner.presentedViewController||!owner.view.window)return NO;
++    UIAlertController *prompt=[UIAlertController alertControllerWithTitle:DS2Text(@"已切换到 SMAA 1×",@"Switched to SMAA 1×")
++        message:DS2Text(@"部分设备使用 FXAA 时会出现拉丝、竖纹等画面异常。已将抗锯齿切换到新的默认选项 SMAA 1×。如需改回，可在设置中选择「抗锯齿」。",@"FXAA can cause streaks or vertical lines on some devices. Anti-aliasing has been switched to the new default, SMAA 1×. You can change it back under Anti-aliasing in Settings.") preferredStyle:UIAlertControllerStyleAlert];
++    [prompt addAction:[UIAlertAction actionWithTitle:DS2Text(@"知道了",@"OK") style:UIAlertActionStyleDefault
++        handler:^(UIAlertAction *action){if(done)done();}]];
++    [owner presentViewController:prompt animated:YES completion:^{
++        [u removeObjectForKey:@"DS2.SMAA96.notice"];
++    }];
++    return YES;
++}
+ static NSDictionary *loadSpec(NSString *name) {
+     NSURL *url=[NSBundle.mainBundle URLForResource:name withExtension:@"json"];
+     NSData *data=url?[NSData dataWithContentsOfURL:url]:nil;
+@@ -20,7 +46,7 @@
+ static NSMutableDictionary *preferences(BOOL reset) {
+     NSMutableDictionary *out=[NSMutableDictionary dictionary];
+     NSDictionary *saved=reset?nil:[NSUserDefaults.standardUserDefaults dictionaryForKey:domain];
+-    for(NSDictionary *f in spec()[@"items"]){
++    for(NSDictionary *f in [spec()[@"items"] arrayByAddingObjectsFromArray:spec()[@"lookItems"]?:@[]]){
+         NSString *k=f[@"id"]; id v=saved[k];
+         out[k]=v&&[f[@"values"] containsObject:v]?v:f[@"default"];
+     }
+@@ -36,6 +62,7 @@
+     for(NSDictionary *f in spec()[@"items"])if([f[@"quick"] boolValue])[a addObject:display(f,s)];
+     return [a componentsJoinedByString:@"  ·  "];
+ }
++NSDictionary *DS2LookOptions(void){return preferences(NO);}
+ NSInteger DS2SelectedControlMode(void){return [preferences(NO)[@"mode"] integerValue];}
+ BOOL DS2ControllerOnly(void){return DS2SelectedControlMode()==5;}
+ BOOL DS2Prepare(DS2Packs *p){
+@@ -71,7 +98,7 @@
+     NSDictionary *doc=spec();
+     if(self.page==1 || self.page==2){
+         NSArray *lines=self.page==1?@[doc[@"patch"],doc[@"intro"],doc[@"ios"]]:@[doc[@"intro"],doc[@"ios"],doc[@"patch"]];
+-        [rows addObject:lines];[titles addObject:self.page==1?DS2Text(@"集成与依赖",@"Integration and Dependencies"):@"DeadSpace2Port   ·   R0.9.5"];
++        [rows addObject:lines];[titles addObject:self.page==1?DS2Text(@"集成与依赖",@"Integration and Dependencies"):@"DeadSpace2Port   ·   R0.9.6"];
+     }
+     if(self.page==2){
+         [rows addObject:doc[@"parts"]];[titles addObject:DS2Text(@"软件依赖与致谢",@"Dependencies and Credits")];
+@@ -80,6 +107,7 @@
+         NSMutableArray *a=[NSMutableArray array];
+         for(NSDictionary *f in doc[@"items"])if([f[@"quick"] boolValue])[a addObject:f];
+         [rows addObject:a];[titles addObject:DS2Text(@"常用设置",@"Quick Settings")];
++        if([doc[@"lookItems"] count]){[rows addObject:doc[@"lookItems"]];[titles addObject:DS2Text(@"视角与陀螺仪",@"Camera and Gyroscope")];}
+         [rows addObject:@[DS2Text(@"全部设置项",@"All Settings"),DS2Text(@"SomJs 小巧思设置",@"SomJs Compact Settings"),DS2Text(@"DV 机小巧思设置",@"DV Compact Settings"),
+                          DS2Text(@"普通／无重力视角灵敏度",@"Look / Zero-G Sensitivity"),
+                          DS2Text(@"瞄准灵敏度",@"Aim Sensitivity")]];[titles addObject:@""];
+@@ -103,11 +131,11 @@
+ -(NSInteger)tableView:(UITableView*)t numberOfRowsInSection:(NSInteger)i{return [_rows[i] count];}
+ -(NSString*)tableView:(UITableView*)t titleForHeaderInSection:(NSInteger)i{return _headers[i];}
+ -(NSString*)tableView:(UITableView*)t titleForFooterInSection:(NSInteger)i{
+-    if((_page==0 && i==1)||(_page!=0&&_page!=2&&i==0))return DS2Text(@"保存后在下次启动游戏时应用。游戏内设置不会保存到启动器。",@"Saved settings apply the next time you start the game.");
++    if((_page==0 && i==_rows.count-1)||(_page!=0&&_page!=2&&i==0))return DS2Text(@"保存后在下次启动游戏时应用。游戏内设置不会保存到启动器。",@"Saved settings apply the next time you start the game.");
+     return nil;
+ }
+ -(CGFloat)tableView:(UITableView *)t heightForHeaderInSection:(NSInteger)i{
+-    return _page==0?(i==0?29:9):UITableViewAutomaticDimension;
++    return _page==0?(i==_rows.count-1?9:29):UITableViewAutomaticDimension;
+ }
+ -(CGFloat)tableView:(UITableView *)t heightForFooterInSection:(NSInteger)i{
+     return (_page==0 && !i) ? .01 : UITableViewAutomaticDimension;
+@@ -180,6 +208,7 @@
+             text.text=[NSString stringWithContentsOfFile:[NSBundle.mainBundle pathForResource:@"Notices" ofType:@"txt"] encoding:NSUTF8StringEncoding error:NULL];
+             vc.view=text;[self.navigationController pushViewController:vc animated:YES];
+         }else{
++            if(_page==3)for(NSDictionary *it in spec()[@"lookItems"])_state[it[@"id"]]=it[@"default"];
+             for(NSDictionary *it in spec()[@"items"])if(_page==3||[it[@"marker"] boolValue])_state[it[@"id"]]=it[@"default"];
+             [t reloadData];
+         }
+--- a/ios/Info.plist
++++ b/ios/Info.plist
+@@ -43,9 +43,11 @@
+ 	<key>CFBundlePackageType</key>
+ 	<string>APPL</string>
+ 	<key>CFBundleShortVersionString</key>
+-	<string>0.85.5</string>
++	<string>0.85.6</string>
+ 	<key>CFBundleVersion</key>
+-	<string>38</string>
++	<string>40</string>
++	<key>NSMotionUsageDescription</key>
++	<string>When you turn on gyro controls, rotating your device adjusts the in-game camera.</string>
+ 	<key>DS2LCSharedData</key>
+ 	<true/>
+ 	<key>GCSupportedGameControllers</key>
+--- a/ios/Notices.txt
++++ b/ios/Notices.txt
+@@ -1153,4 +1153,31 @@
+   rarely trigger versus holding on to unused memory. To effectively
+   disable, set to MAX_SIZE_T. This may lead to a very slight speed
+   improvement at the expense of carrying around more memory.
+-*/
+\ No newline at end of file
++*/
++
++SMAA 1x · Jimenez et al.
++Copyright (C) 2013 Jorge Jimenez (jorge@iryoku.com)
++Copyright (C) 2013 Jose I. Echevarria (joseignacioechevarria@gmail.com)
++Copyright (C) 2013 Belen Masia (bmasia@unizar.es)
++Copyright (C) 2013 Fernando Navarro (fernandn@microsoft.com)
++Copyright (C) 2013 Diego Gutierrez (diegog@unizar.es)
++
++Permission is hereby granted, free of charge, to any person obtaining a copy
++this software and associated documentation files (the "Software"), to deal in
++the Software without restriction, including without limitation the rights to
++use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
++of the Software, and to permit persons to whom the Software is furnished to
++do so, subject to the following conditions:
++
++The above copyright notice and this permission notice shall be included in
++all copies or substantial portions of the Software. As clarification, there
++is no requirement that the copyright notice and permission be included in
++binary distributions of the Software.
++
++THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++SOFTWARE.
+--- a/ios/build_ipa.py
++++ b/ios/build_ipa.py
+@@ -53,7 +53,7 @@
+ response=out/'ios.rsp'
+ response.write_text(''.join('"'+str(o)+'"\n' for o in objects+[root/o for o in aot]))
+ args=[clang,'-target','arm64-apple-ios15.0','-isysroot',sdk('--show-sdk-path'),'@'+str(response),'-o',str(raw),'-lz','-fobjc-arc','-Wl,-map,'+str(out/'DS2Game.map'),'-Wl,-no_adhoc_codesign']
+-for fw in ['Foundation','UIKit','QuartzCore','OpenGLES','AVFoundation','AudioToolbox','CoreGraphics','UniformTypeIdentifiers','GameController']:
++for fw in ['Foundation','UIKit','QuartzCore','OpenGLES','AVFoundation','AudioToolbox','CoreGraphics','UniformTypeIdentifiers','GameController','CoreMotion']:
+     args+=['-framework',fw]
+ subprocess.run(args,check=True)
+ subprocess.run([sdk('-f','strip'),'-x','-S','-o',binary,raw],check=True)
+@@ -65,8 +65,8 @@
+ subprocess.run(['codesign','-f','-s','-','--timestamp=none',app],check=True)
+ subprocess.run(['codesign','--verify','--strict','--verbose=2',app],check=True)
+ suffix='-LC' if info.get('DS2LCSharedData') else ''
+-ipa=out/('SomJs-DS2-arm64-iOS-0.85.5-R0.9.5'+suffix+'.ipa')
+-symbols=out/('SomJs-DS2-iOS-R0.9.5'+suffix+'-symbols.zip')
++ipa=out/('SomJs-DS2-arm64-iOS-0.85.6-R0.9.6'+suffix+'.ipa')
++symbols=out/('SomJs-DS2-iOS-R0.9.6'+suffix+'-symbols.zip')
+ with zipfile.ZipFile(ipa,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+     for f in sorted(app.rglob('*')):
+         if f.is_file(): z.write(f,f.relative_to(out))
+--- a/ios/ds2-help.en.txt
++++ b/ios/ds2-help.en.txt
+@@ -36,3 +36,9 @@
+ 
+ Latter_Brilliant compat
+ Select the fixed Latter_Brilliant compat preset in Settings → Control Scheme. Drag anywhere on the left to move. Drag on the right to look, tap once to aim, and tap again to fire. Tap the ammo count to reload or the stasis icon while aiming to use stasis. Swipe up for melee and down to stomp. Tap RIG for equipment, drag it inward to switch weapons, or hold it still and release for Locator. On the ground, the upper-left shows Interact or Hold Interact near a usable target. Otherwise swipe up for melee or down to stomp. The role of each touch stays fixed until release. Zero-G keeps the existing touch controls for take-off and landing.
++
++TOUCH AND DISPLAY • R0.9.6
++
++Swipe response defaults to Boosted. If turning is too fast, choose Standard or Original. Adjust look and aim separately. Flight and held objects can use their own speed. The gyroscope is optional and starts off.
++In SomJs, DV and Latter_Brilliant, enable Kinesis hold lock to use right-side swipes for the camera only while holding an object. Stop tapping and wait for Throw on the Kinesis button. Tap Collect or hold Drop at the top left. On the workbench, Y opens the game's reset flow.
++SMAA 1× replaces FXAA as the default. The launcher switches existing FXAA settings once and explains the change. Off stays off. Save and restart the game after switching modes.
+--- a/ios/ds2-help.zh.txt
++++ b/ios/ds2-help.zh.txt
+@@ -36,3 +36,9 @@
+ 
+ Latter_Brilliant compat
+ 在「设置 → 操作方式」选择固定预设 Latter_Brilliant compat。左半屏任意处拖动移动，右半屏拖动转视角，轻点瞄准，再轻点开火。点弹药数换弹，瞄准时点静滞标记释放静滞。用上滑近战、下滑踩踏。点 RIG 展开装备，向内拖动可换枪，原地长按后松手指路。地面左上角在有可交互目标时显示交互或按住交互，平时上滑近战、下滑踩踏。一次触摸保持按下时的动作。无重力沿用触控起飞和降落。
++
++触控与显示 • R0.9.6
++
++右侧转向默认「增强」。如果转得太快，先试「标准」或「原版」，再分别调普通和瞄准灵敏度。无重力飞行、念力持物可以单独调速。陀螺仪默认关闭。
++SomJs、DV 和 Latter_Brilliant 均可打开「念力持物锁定」。吸住后右侧滑动只转镜头，停止连点，等念力键显示「投掷」再点。左上角可点按收取或长按放下。工作台可用 Y 打开游戏的重置流程。
++默认抗锯齿改为 SMAA 1×。原来使用 FXAA 的用户升级时会切换一次并看到提示，原来关闭的保持关闭。更改后保存并重新启动游戏。
+--- a/ios/ds2-settings.en.json
++++ b/ios/ds2-settings.en.json
+@@ -9,12 +9,16 @@
+         3,
+         4,
+         5,
+-        2, 7],
++        2,
++        7
++      ],
+       "labels": [
+         "SomJs Compact",
+         "DV Compact",
+         "Controller Only",
+-        "Twin Sticks", "Latter_Brilliant compat"],
++        "Twin Sticks",
++        "Latter_Brilliant compat"
++      ],
+       "default": 3,
+       "note": "Choose either Compact layout or the traditional virtual gamepad. After a controller takes over, hold two fingers on the screen to open the control menu. Latter_Brilliant compat is a fixed touch preset. On the ground, the upper-left shows Interact or Hold Interact near a usable target. Otherwise swipe up for melee or down to stomp. Tap the right side to aim or fire.",
+       "game": "",
+@@ -74,14 +78,16 @@
+       "section": "Display",
+       "values": [
+         0,
+-        1
+-      ],
+-      "labels": [
+-        "Off",
+-        "FXAA"
+-      ],
+-      "default": 1,
+-      "note": "Use Marker Patch FXAA to smooth edges.",
++        1,
++        2
++      ],
++      "labels": [
++        "Off",
++        "FXAA",
++        "SMAA 1×"
++      ],
++      "default": 2,
++      "note": "SMAA 1× is the default. FXAA can cause streaks or vertical lines on some devices. Save and restart the game after changing this setting.",
+       "game": "QualityOptions.EdgeAA",
+       "kind": "bool",
+       "marker": true,
+@@ -656,5 +662,185 @@
+     "Rendering and runtime libraries\nMojoShader converts shaders (zlib). dlmalloc handles memory allocation (MIT-0). Also includes FSR 1 code and its MIT license notice.",
+     "Game data and saves\nThe base game uses DAT files and movies/en. Localizations and Severed require the corresponding data. Game assets are supplied by the player. The game name and logos belong to their respective owners."
+   ],
+-  "ios": "iOS 15 or later · ARM64 · OpenGL ES 3 · AudioQueue. Supports LiveContainer’s Documents folder."
++  "ios": "iOS 15 or later · ARM64 · OpenGL ES 3 · AudioQueue. Supports LiveContainer’s Documents folder.",
++  "lookItems": [
++    {
++      "id": "directLook",
++      "title": "Swipe response",
++      "section": "Controls",
++      "values": [
++        0,
++        1,
++        2
++      ],
++      "labels": [
++        "Original",
++        "Standard",
++        "Boosted"
++      ],
++      "default": 2,
++      "note": "Standard and Boosted use swipe distance on the ground and in flight. Boosted turns about 33% farther than Standard. Original uses stick response.",
++      "game": "",
++      "kind": "int",
++      "quick": false,
++      "marker": false
++    },
++    {
++      "id": "gyroMode",
++      "title": "Gyroscope",
++      "section": "Controls",
++      "values": [
++        0,
++        1,
++        2
++      ],
++      "labels": [
++        "Off",
++        "Aiming only",
++        "During gameplay"
++      ],
++      "default": 0,
++      "note": "Works on the ground and in flight. Pauses in menus, on loss of focus or when using a physical controller.",
++      "game": "",
++      "kind": "int",
++      "quick": false,
++      "marker": false
++    },
++    {
++      "id": "gyroSpeed",
++      "title": "Gyro sensitivity",
++      "section": "Controls",
++      "values": [
++        25,
++        50,
++        75,
++        100,
++        125,
++        150,
++        175,
++        200,
++        250,
++        300,
++        350,
++        400
++      ],
++      "labels": [
++        "25%",
++        "50%",
++        "75%",
++        "100%",
++        "125%",
++        "150%",
++        "175%",
++        "200%",
++        "250%",
++        "300%",
++        "350%",
++        "400%"
++      ],
++      "default": 100,
++      "note": "Independent of swipe sensitivity. At 100%, a 10° rotation requests a 10° turn.",
++      "game": "",
++      "kind": "int",
++      "quick": false,
++      "marker": false
++    },
++    {
++      "id": "kinesisLock",
++      "section": "Controls",
++      "title": "Kinesis hold lock",
++      "note": "While holding an object, swipe to look. Pause repeated taps and use Throw on the Kinesis button. Collect or hold to drop at the top left. Applies to all three touch layouts.",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "Off",
++        "On"
++      ],
++      "default": 0,
++      "game": "",
++      "kind": "bool",
++      "quick": false,
++      "marker": false
++    },
++    {
++      "id": "kinesisSensitivity",
++      "section": "Controls",
++      "title": "Kinesis sensitivity",
++      "note": "Overrides swipe speed only while holding an object, including in flight.",
++      "values": [
++        0,
++        50,
++        75,
++        100,
++        125,
++        150,
++        175,
++        200,
++        250,
++        300,
++        400,
++        500
++      ],
++      "labels": [
++        "Follow aim",
++        "50%",
++        "75%",
++        "100%",
++        "125%",
++        "150%",
++        "175%",
++        "200%",
++        "250%",
++        "300%",
++        "400%",
++        "500%"
++      ],
++      "default": 0,
++      "game": "",
++      "kind": "int",
++      "quick": false,
++      "marker": false
++    },
++    {
++      "id": "flightSensitivity",
++      "section": "Controls",
++      "title": "Zero-G flight sensitivity",
++      "note": "Follows look or aim speed while flying. Try 150% if turning feels slow.",
++      "values": [
++        0,
++        50,
++        75,
++        100,
++        125,
++        150,
++        175,
++        200,
++        250,
++        300,
++        400,
++        500
++      ],
++      "labels": [
++        "Follow look",
++        "50%",
++        "75%",
++        "100%",
++        "125%",
++        "150%",
++        "175%",
++        "200%",
++        "250%",
++        "300%",
++        "400%",
++        "500%"
++      ],
++      "default": 0,
++      "game": "",
++      "kind": "int",
++      "quick": false,
++      "marker": false
++    }
++  ]
+ }
+--- a/ios/ds2-settings.json
++++ b/ios/ds2-settings.json
+@@ -9,12 +9,16 @@
+         3,
+         4,
+         5,
+-        2, 7],
++        2,
++        7
++      ],
+       "labels": [
+         "SomJs 小巧思",
+         "DV 机小巧思",
+         "纯手柄",
+-        "双摇杆", "Latter_Brilliant compat"],
++        "双摇杆",
++        "Latter_Brilliant compat"
++      ],
+       "default": 3,
+       "note": "可选两套小巧思或原虚拟手柄。实体手柄接管后隐藏触控，双指长按可恢复触屏。 Latter_Brilliant compat 为固定触屏预设，地面左上角在有可交互目标时显示交互或按住交互，平时上滑近战、下滑踩踏。右半屏轻点瞄准或开火。",
+       "game": "",
+@@ -74,14 +78,16 @@
+       "section": "显示",
+       "values": [
+         0,
+-        1
+-      ],
+-      "labels": [
+-        "关",
+-        "FXAA"
+-      ],
+-      "default": 1,
+-      "note": "使用 Marker Patch 的 FXAA 平滑画面边缘。",
++        1,
++        2
++      ],
++      "labels": [
++        "关",
++        "FXAA",
++        "SMAA 1×"
++      ],
++      "default": 2,
++      "note": "默认 SMAA 1×。FXAA 在部分设备上会出现拉丝、竖纹等画面异常。更改后保存并重新启动游戏。",
+       "game": "QualityOptions.EdgeAA",
+       "kind": "bool",
+       "marker": true,
+@@ -657,5 +663,185 @@
+     "内容与存档\n本体使用 DAT 与 movies/en。汉化和 Severed 需另备对应数据。软件不提供原版游戏资源包。游戏名称和标识归各自权利人所有。本项目为非官方移植。"
+   ],
+   "ios": "iOS 15 或更高版本 · ARM64 · OpenGL ES 3 · AudioQueue。此包按 LiveContainer 文稿目录适配。",
+-  "android": "Android 10 或更高版本 · ARM64 · OpenGL ES 3 · AAudio。"
++  "android": "Android 10 或更高版本 · ARM64 · OpenGL ES 3 · AAudio。",
++  "lookItems": [
++    {
++      "id": "directLook",
++      "title": "右侧滑动转向",
++      "section": "操控",
++      "values": [
++        0,
++        1,
++        2
++      ],
++      "labels": [
++        "原版",
++        "标准",
++        "增强"
++      ],
++      "default": 2,
++      "note": "标准和增强按滑动距离转向，地面和飞行都能用。增强比标准多转约 33%。原版沿用摇杆响应。",
++      "game": "",
++      "kind": "int",
++      "quick": false,
++      "marker": false
++    },
++    {
++      "id": "gyroMode",
++      "title": "陀螺仪",
++      "section": "操控",
++      "values": [
++        0,
++        1,
++        2
++      ],
++      "labels": [
++        "关",
++        "仅瞄准",
++        "游玩全程"
++      ],
++      "default": 0,
++      "note": "支持地面和飞行。进入菜单、失去焦点或连接实体手柄时暂停。",
++      "game": "",
++      "kind": "int",
++      "quick": false,
++      "marker": false
++    },
++    {
++      "id": "gyroSpeed",
++      "title": "陀螺仪灵敏度",
++      "section": "操控",
++      "values": [
++        25,
++        50,
++        75,
++        100,
++        125,
++        150,
++        175,
++        200,
++        250,
++        300,
++        350,
++        400
++      ],
++      "labels": [
++        "25%",
++        "50%",
++        "75%",
++        "100%",
++        "125%",
++        "150%",
++        "175%",
++        "200%",
++        "250%",
++        "300%",
++        "350%",
++        "400%"
++      ],
++      "default": 100,
++      "note": "独立于滑动灵敏度。100% 时设备转 10°，请求视角转 10°。",
++      "game": "",
++      "kind": "int",
++      "quick": false,
++      "marker": false
++    },
++    {
++      "id": "kinesisLock",
++      "section": "操控",
++      "title": "念力持物锁定",
++      "note": "吸住后右侧只转视角。停下连点，等念力键显示「投掷」再点它。左上可收取或长按放下。三套触控共用。",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "关",
++        "开"
++      ],
++      "default": 0,
++      "game": "",
++      "kind": "bool",
++      "quick": false,
++      "marker": false
++    },
++    {
++      "id": "kinesisSensitivity",
++      "section": "操控",
++      "title": "念力持物灵敏度",
++      "note": "只调整吸住物品后的滑动速度。指定数值后，持物时优先使用此值。",
++      "values": [
++        0,
++        50,
++        75,
++        100,
++        125,
++        150,
++        175,
++        200,
++        250,
++        300,
++        400,
++        500
++      ],
++      "labels": [
++        "跟随瞄准",
++        "50%",
++        "75%",
++        "100%",
++        "125%",
++        "150%",
++        "175%",
++        "200%",
++        "250%",
++        "300%",
++        "400%",
++        "500%"
++      ],
++      "default": 0,
++      "game": "",
++      "kind": "int",
++      "quick": false,
++      "marker": false
++    },
++    {
++      "id": "flightSensitivity",
++      "section": "操控",
++      "title": "无重力飞行灵敏度",
++      "note": "只在飞行时生效。默认沿用当前普通或瞄准设置。转向慢可以先试 150%。",
++      "values": [
++        0,
++        50,
++        75,
++        100,
++        125,
++        150,
++        175,
++        200,
++        250,
++        300,
++        400,
++        500
++      ],
++      "labels": [
++        "跟随视角",
++        "50%",
++        "75%",
++        "100%",
++        "125%",
++        "150%",
++        "175%",
++        "200%",
++        "250%",
++        "300%",
++        "400%",
++        "500%"
++      ],
++      "default": 0,
++      "game": "",
++      "kind": "int",
++      "quick": false,
++      "marker": false
++    }
++  ]
+ }
+--- a/ios/host/d3d9_gl.c
++++ b/ios/host/d3d9_gl.c
+@@ -2396,8 +2396,10 @@
+ void d3d_request_frame_dump(void) { dump_requested = 1; }
+ 
+ /* The EGL context/window belongs to the activity; device-owned GL state does not. */
++#include "r96_smaa.inc"
+ static void gl_device_destroy(void)
+ {
++    if(fx36.width||fx36.bad)r36_free();
+     raster_state_valid = 0;
+     glUseProgram(0);
+     d3d_shader_reset();
+@@ -2614,6 +2616,7 @@
+                 bb->width,bb->height,sw,sh,dw,dh,dx,dy,exact);
+             prev_sw=sw; prev_sh=sh; prev_bw=bb->width; prev_bh=bb->height;
+         }
++        r96_filter(bb,drawable);
+         glBlitFramebuffer(0, 0, (GLint)bb->width, (GLint)bb->height, dx, dy + dh, dx + dw, dy, GL_COLOR_BUFFER_BIT, exact?GL_NEAREST:GL_LINEAR);
+         /* Present hands off after the swap and frame state are committed. */
+         struct timespec swap_start, swap_end;
+--- /dev/null
++++ b/ios/host/ds2_touch_look.h
+@@ -0,0 +1,149 @@
++#ifndef DS2_TOUCH_LOOK_H
++#define DS2_TOUCH_LOOK_H
++#include <stdbool.h>
++#include <stdint.h>
++#include <math.h>
++
++enum ds2_look_mode { DS2_LOOK_NONE, DS2_LOOK_CHASE, DS2_LOOK_AIM };
++struct ds2_look_delta { float yaw, pitch; };
++struct ds2_look_queue {
++    enum ds2_look_mode camera, queued;
++    uint64_t camera_ns, oldest_ns;
++    double screen_x, screen_y, gyro_yaw, gyro_pitch;
++};
++
++/* The caller serializes the queue. Times use the host monotonic clock. */
++#define DS2_LOOK_WINDOW_NS UINT64_C(120000000)
++#define DS2_LOOK_RAD_PER_DEG 0.017453292519943295f
++
++static inline bool ds2_look_fresh(uint64_t now, uint64_t then) {
++    return now >= then && now - then <= DS2_LOOK_WINDOW_NS;
++}
++
++static inline void ds2_look_discard(struct ds2_look_queue *q) {
++    q->queued = DS2_LOOK_NONE;
++    q->screen_x = q->screen_y = q->gyro_yaw = q->gyro_pitch = 0;
++}
++
++static inline bool ds2_look_push(struct ds2_look_queue *q, uint64_t now,
++                                enum ds2_look_mode mode, float x, float y) {
++    if (mode == DS2_LOOK_NONE || q->camera != mode || !ds2_look_fresh(now, q->camera_ns))
++        return false;
++    /* Allow an ordinary large flick. Reject invalid coordinate jumps. */
++    if (!isfinite(x) || !isfinite(y) || fabsf(x) > 16.f || fabsf(y) > 16.f)
++        return true;
++    if (q->queued != mode || !ds2_look_fresh(now, q->oldest_ns)) {
++        ds2_look_discard(q);
++        q->oldest_ns = now;
++        q->queued = mode;
++    }
++    q->screen_x += x;
++    q->screen_y += y;
++    return true;
++}
++
++static inline struct ds2_look_delta ds2_look_take(struct ds2_look_queue *q,
++                                                 uint64_t now, enum ds2_look_mode mode) {
++    q->camera = mode;
++    q->camera_ns = now;
++    if (q->queued != mode || !ds2_look_fresh(now, q->oldest_ns)) {
++        ds2_look_discard(q);
++        return (struct ds2_look_delta){0};
++    }
++    const double radians = mode == DS2_LOOK_AIM ? 1.5707963267948966 : 3.1415926535897932;
++    struct ds2_look_delta result = {(float)(-q->screen_x * radians + q->gyro_yaw), (float)(q->screen_y * radians + q->gyro_pitch)};
++    ds2_look_discard(q);
++    return result;
++}
++
++/* Rates are rad/s on the sensor's device axes. Rotation follows the
++ * screen transform (0, 90, 180, 270 degrees counter-clockwise). A right
++ * turn looks along -Z, so positive screen Y produces a positive guest yaw.
++ * Keep angular input separate from the user's finger sensitivity. */
++struct ds2_gyro {
++    enum ds2_look_mode mode;
++    double sensor_time;
++    float yaw_rate, pitch_rate;
++    int rotation;
++};
++static inline float ds2_rate_soft_floor(float v) {
++    float t = (fabsf(v) - .006f) / .014f;
++    if (t <= 0.f) return 0.f;
++    if (t >= 1.f) return v;
++    return v * t * t * (3.f - 2.f * t);
++}
++static inline bool ds2_look_motion(struct ds2_look_queue *q, struct ds2_gyro *g,
++    uint64_t now, enum ds2_look_mode mode, double time, float x, float y,
++    int rotation, float gain_x, float gain_y) {
++    if (!isfinite(time) || !isfinite(x) || !isfinite(y) || time <= 0 ||
++        fabsf(x) > 40.f || fabsf(y) > 40.f || rotation < 0 || rotation > 3 ||
++        !isfinite(gain_x) || !isfinite(gain_y) || fabsf(gain_x) > 4 || fabsf(gain_y) > 4 ||
++        mode == DS2_LOOK_NONE || q->camera != mode || !ds2_look_fresh(now, q->camera_ns)) {
++        *g = (struct ds2_gyro){0};
++        return false;
++    }
++    float yaw = rotation == 1 ? x : rotation == 2 ? -y : rotation == 3 ? -x : y;
++    float pitch = rotation == 1 ? y : rotation == 2 ? x : rotation == 3 ? -y : -x;
++    yaw = ds2_rate_soft_floor(yaw) * gain_x;
++    pitch = ds2_rate_soft_floor(pitch) * gain_y;
++    const double dt = time - g->sensor_time;
++    const bool start = g->mode != mode || g->rotation != rotation;
++    if (!start && dt <= 0) return false;
++    const double dyaw = .5 * (g->yaw_rate + yaw) * dt;
++    const double dpitch = .5 * (g->pitch_rate + pitch) * dt;
++    *g = (struct ds2_gyro){mode, time, yaw, pitch, rotation};
++    if (start || dt > .050001 || (dyaw == 0 && dpitch == 0)) return false;
++    if (!ds2_look_push(q, now, mode, 0.f, 0.f)) return false;
++    q->gyro_yaw += dyaw;
++    q->gyro_pitch += dpitch;
++    return true;
++}
++
++static inline float ds2_look_style_scale(int style) {
++    return style == 2 ? 4.f / 3.f : 1.f;
++}
++
++static inline float ds2_look_limit(float current, float delta, float lower, float upper) {
++    if (!isfinite(current) || !isfinite(lower) || !isfinite(upper) || lower > upper)
++        return delta;
++    return fminf(upper, fmaxf(lower, current + delta)) - current;
++}
++
++static inline void ds2_look_mix_chase(struct ds2_look_delta input, float current_yaw,
++                                    float current_pitch, bool limited_yaw, float yaw_lower,
++                                    float yaw_upper, float yaw_other, float pitch_lower,
++                                    float pitch_upper, float *yaw, float *pitch) {
++    if (input.yaw != 0) {
++        if (limited_yaw) {
++            const float pi = 3.1415926535897932f;
++            const float full_turn = 2 * pi;
++            const float base = current_yaw + (*yaw - yaw_other);
++            const float target = fmodf(base + input.yaw, full_turn);
++            const float wrapped = target < -pi ? target + full_turn : target > pi ? target - full_turn : target;
++            *yaw = ds2_look_limit(current_yaw, wrapped - current_yaw, yaw_lower, yaw_upper) + yaw_other;
++        } else {
++            *yaw += input.yaw;
++        }
++    }
++    if (input.pitch != 0)
++        *pitch = ds2_look_limit(current_pitch, *pitch + input.pitch, pitch_lower, pitch_upper);
++}
++
++/* Platform host provides this function. The return is consumed at one camera update. */
++struct ds2_look_delta void_input_take_touch_look(enum ds2_look_mode mode);
++
++/* b88: the displacement belongs to this invocation, never the next camera.
++ * Keep the guest stick axes intact. Mark look activity BEFORE the game's
++ * recenter decision, add the exact angle once at its regular angular mixer. */
++struct ds2_chase88 {
++    struct ds2_look_delta d;
++    float before, pitch0, add, dp, lo, hi;
++    int early, stick;
++};
++static inline int ds2_has88(struct ds2_chase88 a) {
++    return a.d.yaw!=0 || a.d.pitch!=0;
++}
++void ds2_trace88(struct ds2_chase88 a, int state, float after, float pitch);
++void ds2_aim88(struct ds2_look_delta d);
++#endif
++
+--- a/ios/host/input.c
++++ b/ios/host/input.c
+@@ -5,6 +5,7 @@
+ #include "host.h"
+ #include "input.h"
+ #include "ds2_swipe.h"
++#include "ds2_touch_look.h"
+ #include <math.h>
+ #ifdef PORT_ANDROID_APP
+ #include <jni.h>
+@@ -1009,6 +1010,180 @@
+ static uint8_t pad_left_trigger, pad_right_trigger, pad_left_peak, pad_right_peak;
+ static int16_t pad_lx, pad_ly, pad_rx, pad_ry;
+ 
++
++/* One owner per gesture. No simulation of a right stick or of buttons. */
++static struct ds2_look_queue touch_look;
++static struct ds2_gyro motion_look;
++static unsigned mobile_look_pending;
++static unsigned mobile_look_seen;
++static struct ds2_look_queue flight_look;
++static struct ds2_look_queue *last_flight_sensor;
++static struct ds2_gyro flight_sensor;
++static unsigned flight_pending;
++static void ground_look_reset_locked(void) {
++    touch_look = (struct ds2_look_queue){0};
++    motion_look = (struct ds2_gyro){0};
++    mobile_look_pending = 0;
++}
++static void mobile_look_reset_locked(void) {
++    ground_look_reset_locked();
++    flight_look = (struct ds2_look_queue){0};
++    last_flight_sensor = NULL;
++    flight_sensor = (struct ds2_gyro){0};
++    flight_pending = 0;
++}
++static bool touch_look_available_locked(void) {
++    return tpad_active && !pad_present && !tpad_rx && !tpad_ry &&
++           !touch_right_x && !touch_right_y;
++}
++static enum ds2_look_mode mobile_mode(int aim) {
++    return aim ? DS2_LOOK_AIM : DS2_LOOK_CHASE;
++}
++struct ds2_look_delta void_input_take_touch_look(enum ds2_look_mode mode) {
++    pthread_mutex_lock(&input_lock);
++    struct ds2_look_delta d = {0};
++    unsigned announce = 0;
++    if (!touch_look_available_locked()) {
++        mobile_look_reset_locked();
++    } else if (mode == DS2_LOOK_NONE) {
++        /* Inactive chase does not own flight. */
++        ground_look_reset_locked();
++        if (last_flight_sensor == &touch_look) last_flight_sensor = NULL;
++    } else if (mode == mobile_mode(tpad_left)) {
++        d = ds2_look_take(&touch_look, void_monotonic_ns(), mode);
++        if (d.yaw || d.pitch) {
++            unsigned bits = mode == DS2_LOOK_AIM ? mobile_look_pending << 2 : mobile_look_pending;
++            announce = bits & ~mobile_look_seen;
++            mobile_look_seen |= bits;
++        }
++        mobile_look_pending = 0;
++    }
++    pthread_mutex_unlock(&input_lock);
++    if (announce)
++        void_log("[look] camera=%s firstTouch=%d firstGyro=%d",
++                 mode == DS2_LOOK_AIM ? "aim" : "chase", !!(announce & 5), !!(announce & 10));
++    return d;
++}
++int ds2_mobile_drag(float x, float y, int aim, int style) {
++    enum ds2_look_mode mode = mobile_mode(aim);
++    const float k = ds2_look_style_scale(style);
++    pthread_mutex_lock(&input_lock);
++    bool ok = (style==1 || style==2) && touch_look_available_locked() && mode == mobile_mode(tpad_left) &&
++              ds2_look_push(&touch_look, void_monotonic_ns(), mode, x*k, y*k);
++    if (ok) mobile_look_pending |= 1;
++    else if (!touch_look_available_locked()) mobile_look_reset_locked();
++    pthread_mutex_unlock(&input_lock);
++    return ok;
++}
++void ds2_mobile_gyro(double t, float x, float y, int rotation, int aim, float gx, float gy) {
++    enum ds2_look_mode mode = mobile_mode(aim);
++    pthread_mutex_lock(&input_lock);
++    if (!touch_look_available_locked()) mobile_look_reset_locked();
++    else if (mode != mobile_mode(tpad_left)) motion_look = (struct ds2_gyro){0};
++    else if (ds2_look_motion(&touch_look, &motion_look, void_monotonic_ns(), mode,
++                              t, x, y, rotation, gx, gy)) mobile_look_pending |= 2;
++    pthread_mutex_unlock(&input_lock);
++}
++void ds2_mobile_clear(void) {
++    pthread_mutex_lock(&input_lock);
++    mobile_look_reset_locked();
++    pthread_mutex_unlock(&input_lock);
++}
++
++/* Ground and flight. Never deliver a sample to two camera integrators.
++ * The zero-G camera uses a distinct stick accumulator. The UI reports
++ * floating but a scripted view may still run the usual aim camera.
++ * Prefer an actual, recent zero-G tick, otherwise an actual matching
++ * normal tick, otherwise return false and let the touch layer issue one stick swipe.
++ * A control change or pad takeover invalidates both queues. */
++static struct ds2_look_queue *flight_consumer_locked(enum ds2_look_mode mode, uint64_t now) {
++    if (flight_look.camera == mode && ds2_look_fresh(now, flight_look.camera_ns))
++        return &flight_look;
++    if (touch_look.camera == mode && ds2_look_fresh(now, touch_look.camera_ns))
++        return &touch_look;
++    return NULL;
++}
++struct ds2_look_delta ds2_take_flight91(void) {
++    struct ds2_look_delta d = {0};
++    unsigned pending = 0;
++    pthread_mutex_lock(&input_lock);
++    int aimed = !!tpad_left;
++    if (touch_look_available_locked()) {
++        d = ds2_look_take(&flight_look, void_monotonic_ns(), mobile_mode(aimed));
++        if (d.yaw || d.pitch) pending = flight_pending;
++        flight_pending = 0;
++    } else mobile_look_reset_locked();
++    pthread_mutex_unlock(&input_lock);
++    /* Bounded proof of actual consumption, not just touch dispatch. */
++    if (pending) {
++        static _Thread_local unsigned samples[2];
++        if (samples[aimed] < 8)
++            void_log("[look91] flight sample=%u aim=%d input=%u yaw=%.5f pitch=%.5f",
++                     ++samples[aimed], aimed, pending, d.yaw, d.pitch);
++    }
++    return d;
++}
++int flight_drag91(float x, float y, int aim, int style) {
++    enum ds2_look_mode mode = mobile_mode(aim);
++    const float k = ds2_look_style_scale(style);
++    int path = 0;
++    pthread_mutex_lock(&input_lock);
++    if (!touch_look_available_locked()) mobile_look_reset_locked();
++    else if ((style==1 || style==2) && mode == mobile_mode(tpad_left)) {
++        const uint64_t now = void_monotonic_ns();
++        struct ds2_look_queue *q = flight_consumer_locked(mode, now);
++        if (q && ds2_look_push(q,now,mode,x*k,y*k)) {
++            if (q == &flight_look) { flight_pending |= 1; path = 1; }
++            else { mobile_look_pending |= 1; path = 2; }
++        }
++    }
++    pthread_mutex_unlock(&input_lock);
++    /* Log a path
++     * change at most once per route and aim state on the input thread. */
++    static _Thread_local unsigned routes;
++    unsigned flag=1u << (path + (aim ? 3 : 0));
++    if ((routes & flag) == 0) {
++        routes |= flag;
++        void_log("[look91] route=%s aim=%d style=%d",
++                path==1?"flight":path==2?"normal":"stick",!!aim,style);
++    }
++    return path;
++}
++void flight_gyro91(double t,float x,float y,int rotation,int aim,float gx,float gy) {
++    const enum ds2_look_mode mode = mobile_mode(aim);
++    pthread_mutex_lock(&input_lock);
++    if (!touch_look_available_locked()) mobile_look_reset_locked();
++    else {
++        const uint64_t now = void_monotonic_ns();
++        struct ds2_look_queue *q = mode==mobile_mode(tpad_left) ? flight_consumer_locked(mode,now) : NULL;
++        if (q != last_flight_sensor) {
++            flight_sensor = (struct ds2_gyro){0};
++            last_flight_sensor = q;
++        }
++        if (q && ds2_look_motion(q, &flight_sensor, now, mode, t,x,y,rotation,gx,gy)) {
++            if (q == &flight_look) flight_pending |= 2;
++            else mobile_look_pending |= 2;
++        }
++    }
++    pthread_mutex_unlock(&input_lock);
++}
++
++void ds2_trace88(struct ds2_chase88 a,int state,float after,float pitch) {
++    /* The first two dozen deltas and at most one periodic sample per 3 s.
++     * No coordinates, guest pointers or continuous per-frame logging. */
++    static _Thread_local unsigned n;
++    static _Thread_local uint64_t last;
++    uint64_t t=void_monotonic_ns();
++    if (++n>24 && (n>1500 || t-last<UINT64_C(3000000000))) return;
++    last=t;
++    void_log("[look88] chase n=%u early=%d axis=%d write=%d yaw=%.5f request=%.5f delta=%.5f after=%.5f pitch=%.5f dy=%.5f dp=%.5f result=%.5f limits=%.3f/%.3f",
++        n,a.early,a.stick,state,a.before,a.d.yaw,a.add,after,a.pitch0,a.d.pitch,a.dp,pitch,a.lo,a.hi);
++}
++void ds2_aim88(struct ds2_look_delta d) {
++    static _Thread_local unsigned n;
++    if (++n<=12) void_log("[look88] aim n=%u dx=%.5f dy=%.5f",n,d.yaw,d.pitch);
++}
++
+ static int pad_set(int present, uint32_t buttons, uint32_t left_trigger, uint32_t right_trigger,
+                    int lx, int ly, int rx, int ry)
+ {
+@@ -1024,6 +1199,7 @@
+         if (left_trigger > pad_left_peak) pad_left_peak = (uint8_t)left_trigger;
+         if (right_trigger > pad_right_peak) pad_right_peak = (uint8_t)right_trigger;
+     }
++    if (present || pad_present) mobile_look_reset_locked();
+     pad_present = present != 0; pad_buttons = (uint16_t)buttons;
+     pad_left_trigger = (uint8_t)left_trigger; pad_right_trigger = (uint8_t)right_trigger;
+     pad_lx = (int16_t)lx; pad_ly = (int16_t)ly; pad_rx = (int16_t)rx; pad_ry = (int16_t)ry;
+@@ -1131,11 +1307,13 @@
+     if (tpad_active && !active) pad_neutral_owed = 1;
+     if (!active) {
+         tpad_swipe=(ds2_swipe){0};
++        mobile_look_reset_locked();
+         if (!pad_present) pad_pressed=0;
+     }
+     /* A tap shorter than a poll still shows once, as with the physical pad. */
+     if (active) pad_pressed |= (uint16_t)(buttons & ~(uint32_t)tpad_buttons);
+     tpad_active = active != 0; tpad_buttons = (uint16_t)buttons;
++    if (!!tpad_left != !!left || rx || ry) mobile_look_reset_locked();
+     tpad_left = (uint8_t)left; tpad_right = (uint8_t)right;
+     tpad_lx = (int16_t)lx; tpad_ly = (int16_t)ly; tpad_rx = (int16_t)rx; tpad_ry = (int16_t)ry;
+     pthread_mutex_unlock(&input_lock);
+--- a/ios/host/postfx.c
++++ b/ios/host/postfx.c
+@@ -16,13 +16,14 @@
+ /* The choices of this run: 1 FSR1, 2 FXAA. Read once: every DrawPrimitiveUP asks, and two
+  * getenv scans per draw cost the game thread time. */
+ enum { POSTFX_FSR1 = 1, POSTFX_FXAA = 2 };
++extern int r96_smaa_enabled(void);
+ static int postfx_choices = -1;
+ static int postfx_enabled(void)
+ {
+     int choices = __atomic_load_n(&postfx_choices, __ATOMIC_RELAXED);
+     if (choices < 0) {
+         const char *fsr = getenv("VOID_FSR1"), *aa = getenv("VOID_ANTIALIAS");
+-        choices = (fsr && atoi(fsr) ? POSTFX_FSR1 : 0) | (aa && atoi(aa) ? POSTFX_FXAA : 0);
++        choices = (fsr && atoi(fsr) ? POSTFX_FSR1 : 0) | (!r96_smaa_enabled() && aa && atoi(aa) ? POSTFX_FXAA : 0);
+         __atomic_store_n(&postfx_choices, choices, __ATOMIC_RELAXED);
+     }
+     return choices;
+--- a/ios/host/r34_profile.inc
++++ b/ios/host/r34_profile.inc
+@@ -10,6 +10,8 @@
+ #include "ds2_smart_display.h"
+ static int r34_values[R34_N],r34_w,r34_h,r34_ready;
+ static char r34_config[4096];
++static int r96_smaa;
++int r96_smaa_enabled(void){return r96_smaa;}
+ static int r34_valid(int index,int v) {
+     for(int i=0;r34_choices[index][i]>=0;i++) if(r34_choices[index][i]==v)return 1;
+     return 0;
+@@ -18,6 +20,9 @@
+     if(n!=R34_N||!values||r34_ready)return 0;
+     for(int i=0;i<n;i++)if(!r34_valid(i,values[i]))return 0;
+     memcpy(r34_values,values,sizeof r34_values);
++    /* EdgeAA is a bit in the game. SMAA runs at presentation and never sets it. */
++    r96_smaa=(values[R34_fxaa]==2);
++    r34_values[R34_fxaa]=(values[R34_fxaa]==1);
+     return 1;
+ }
+ int r34_get(int i){return i>=0&&i<R34_N?r34_values[i]:0;}
+@@ -42,6 +47,7 @@
+     snprintf(str,sizeof str,"%d",r34_h); if(setenv("VOID_RENDER_HEIGHT",str,1))return 0;
+     snprintf(str,sizeof str,"%d",r34_values[R34_fps]); if(setenv("VOID_FPS_LIMIT",str,1))return 0;
+     r34_ready=1;
++    void_log("[aa] selected=%s gameEdgeAA=%d",r96_smaa?"SMAA 1x":r34_values[R34_fxaa]?"FXAA":"Off",r34_values[R34_fxaa]);
+     void_log("[launch34] surface=%dx%d render=%dx%d fps=%d fxaa=%d AF=%d skip=%d history=%d invert=%d mode=%d opacity=%d swipe=%d",
+         sw,sh,r34_w,r34_h,r34_get(R34_fps),r34_get(R34_fxaa),r34_get(R34_af),r34_get(R34_skip),r34_get(R34_history),
+         r34_get(R34_abxy),r34_get(R34_mode),r34_get(R34_opacity),r34_get(R34_sensitivity));
+--- a/ios/host/r34_schema.h
++++ b/ios/host/r34_schema.h
+@@ -29,12 +29,12 @@
+ #define R34_history 26
+ #define R34_abxy 27
+ #define R34_skip 28
+-static const int r34_default[R34_N]={0,720,30,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,100,100,100,100,100,0,0,1,1,0,0};
++static const int r34_default[R34_N]={0,720,30,2,0,1,1,1,1,1,1,1,1,1,1,1,1,1,100,100,100,100,100,0,0,1,1,0,0};
+ static const int r34_choices[R34_N][13]={
+ {0,1,2,-1},
+ {0,540,720,900,1080,-1},
+ {30,45,60,-1},
+-{0,1,-1},
++{0,1,2,-1},
+ {0,2,4,8,16,-1},
+ {0,1,-1},
+ {0,1,-1},
+--- /dev/null
++++ b/ios/host/r96_smaa.inc
+@@ -0,0 +1,151 @@
++/* SMAA 1x. Android's MarkerPatch shaders and lookup data, with the
++ * original iOS EAGL blit retained for orientation, scaling and opacity.
++ * Only texture units 20-22 (outside the D3D samplers) are used. */
++#include "r36_smaa.inc"
++extern int r96_smaa_enabled(void);
++enum { P_EDGE, P_WEIGHT, P_BLEND, P_COUNT };
++enum { T_EDGE, T_WEIGHT, T_BLEND, T_AREA, T_SEARCH, T_COUNT };
++static struct {
++    GLuint program[P_COUNT],tex[T_COUNT],fb[3],sampler[2],array;
++    GLint metrics_v[P_COUNT],metrics_p[P_COUNT];
++    int width,height,bad;
++    unsigned draws;
++} fx36;
++static void r36_free(void){
++    for(int i=0;i<P_COUNT;i++)if(fx36.program[i])glDeleteProgram(fx36.program[i]);
++    glDeleteFramebuffers(3,fx36.fb);
++    glDeleteTextures(T_COUNT,fx36.tex);
++    glDeleteSamplers(2,fx36.sampler);
++    if(fx36.array)glDeleteVertexArrays(1,&fx36.array);
++    memset(&fx36,0,sizeof fx36);
++}
++static int r36_program(int pass,const char *vs,const char *fs){
++    const char *src[2]={vs,fs};
++    GLuint p=glCreateProgram();
++    fx36.program[pass]=p;
++    if(!p)return 0;
++    char log[512]={0};GLint ok=0;
++    for(int i=0;i<2;i++){
++        GLuint s=glCreateShader(i?GL_FRAGMENT_SHADER:GL_VERTEX_SHADER);
++        glShaderSource(s,1,&src[i],NULL);glCompileShader(s);
++        glGetShaderiv(s,GL_COMPILE_STATUS,&ok);
++        if(!ok){glGetShaderInfoLog(s,sizeof log,NULL,log);glDeleteShader(s);
++            void_log("[r36] compile pass=%d fragment=%d error=%s",pass,i,log);return 0;}
++        glAttachShader(p,s);glDeleteShader(s);
++    }
++    glLinkProgram(p);glGetProgramiv(p,GL_LINK_STATUS,&ok);
++    if(!ok){glGetProgramInfoLog(p,sizeof log,NULL,log);void_log("[r36] link pass=%d error=%s",pass,log);return 0;}
++    glUseProgram(p);
++    for(int i=0;i<3;i++){
++        char name[]="ps_s0"; name[4]=(char)('0'+i);
++        glUniform1i(glGetUniformLocation(p,name),20+i);
++    }
++    fx36.metrics_v[pass]=glGetUniformLocation(p,"vs_uniforms_vec4[0]");
++    fx36.metrics_p[pass]=glGetUniformLocation(p,"ps_uniforms_vec4[0]");
++    return 1;
++}
++static int r36_texture(int k,int w,int h,GLenum internal,GLenum fmt,const void *pixels){
++    activate_unit(20);
++    glGenTextures(1,&fx36.tex[k]);
++    glBindTexture(GL_TEXTURE_2D,fx36.tex[k]);
++    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAX_LEVEL,0);
++    glTexImage2D(GL_TEXTURE_2D,0,internal,w,h,0,fmt,GL_UNSIGNED_BYTE,pixels);
++    if(k==T_AREA)glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_SWIZZLE_A,GL_GREEN);
++    if(k<3){
++        glGenFramebuffers(1,&fx36.fb[k]);
++        bind_framebuffer(GL_DRAW_FRAMEBUFFER,fx36.fb[k]);
++        glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,fx36.tex[k],0);
++        if(glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)return 0;
++    }
++    return glGetError()==GL_NO_ERROR;
++}
++static int r36_init(int w,int h){
++    fx36.width=w;fx36.height=h;
++    glGenVertexArrays(1,&fx36.array);
++    glGenSamplers(2,fx36.sampler);
++    for(int i=0;i<2;i++){
++        GLuint s=fx36.sampler[i];GLint filter=i?GL_NEAREST:GL_LINEAR;
++        glSamplerParameteri(s,GL_TEXTURE_MIN_FILTER,filter);glSamplerParameteri(s,GL_TEXTURE_MAG_FILTER,filter);
++        glSamplerParameteri(s,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glSamplerParameteri(s,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
++    }
++    {
++        if(!r36_program(P_EDGE,r36_EdgeDetectionVS,r36_EdgeDetectionPS)||
++           !r36_program(P_WEIGHT,r36_BlendingWeightVS,r36_BlendingWeightPS)||
++           !r36_program(P_BLEND,r36_NeighborhoodBlendingVS,r36_NeighborhoodBlendingPS))return 0;
++        static unsigned char area[160*560*2];
++        memcpy(area,r36_AreaTex,sizeof r36_AreaTex); /* SMAA 1x uses the first 80 rows. */
++        if(!r36_texture(T_AREA,160,560,GL_RG8,GL_RG,area)||
++           !r36_texture(T_SEARCH,64,16,GL_R8,GL_RED,r36_SearchTex)||
++           !r36_texture(T_EDGE,w,h,GL_RG8,GL_RG,NULL)||
++           !r36_texture(T_WEIGHT,w,h,GL_RGBA8,GL_RGBA,NULL)||
++           !r36_texture(T_BLEND,w,h,GL_RGBA8,GL_RGBA,NULL))return 0;
++    }
++    return glGetError()==GL_NO_ERROR;
++}
++static void r36_source(GLuint i,GLuint tex,int point){
++    activate_unit(20+i);glBindTexture(GL_TEXTURE_2D,tex);glBindSampler(20+i,fx36.sampler[point]);
++}
++static void r36_pass(int which,int dst,GLuint src){
++    int w=fx36.width,h=fx36.height;
++    bind_framebuffer(GL_DRAW_FRAMEBUFFER,fx36.fb[dst]);
++    if(which==P_EDGE||which==P_WEIGHT)glClear(GL_COLOR_BUFFER_BIT);
++    glUseProgram(fx36.program[which]);
++    glUniform4f(fx36.metrics_v[which],1.f/w,1.f/h,(float)w,(float)h);
++    glUniform4f(fx36.metrics_p[which],1.f/w,1.f/h,(float)w,(float)h);
++    r36_source(0,src,0);
++}
++
++/* The caller has already bound the unfiltered read_fbo. No swapping,
++ * no application framebuffer writes on a failed compile or allocation. */
++static void r96_filter(d3d_surface *bb,GLuint drawable) {
++    if(!r96_smaa_enabled()||fx36.bad||!bb)return;
++    int w=(int)bb->width,h=(int)bb->height;
++    GLenum target=0;GLint level=0,layer=0;
++    GLuint source=d3d_surface_gl_texture(bb,&target,&level,&layer);
++    if(!source || target!=GL_TEXTURE_2D || level || w<=0 || h<=0){
++        void_log("[smaa] fallback=off surface=%u target=%x level=%d",source,target,level);
++        fx36.bad=1;return;
++    }
++    GLint saved=0;
++    glGetIntegerv(GL_CURRENT_PROGRAM,&saved);
++    int okay=1;
++    if(fx36.width!=w||fx36.height!=h){
++        if(fx36.width)r36_free();
++        GLint unpack=0,row=0,pbo=0,sx=0,sy=0;
++        glGetIntegerv(GL_UNPACK_ALIGNMENT,&unpack);glPixelStorei(GL_UNPACK_ALIGNMENT,1);
++        glGetIntegerv(GL_UNPACK_ROW_LENGTH,&row);glPixelStorei(GL_UNPACK_ROW_LENGTH,0);
++        glGetIntegerv(GL_UNPACK_SKIP_PIXELS,&sx);glPixelStorei(GL_UNPACK_SKIP_PIXELS,0);
++        glGetIntegerv(GL_UNPACK_SKIP_ROWS,&sy);glPixelStorei(GL_UNPACK_SKIP_ROWS,0);
++        glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING,&pbo);glBindBuffer(GL_PIXEL_UNPACK_BUFFER,0);
++        GLenum previous=glGetError();
++        if(previous!=GL_NO_ERROR)void_log("[smaa] prior gl=%04x",previous);
++        okay=r36_init(w,h);
++        glPixelStorei(GL_UNPACK_ALIGNMENT,unpack);glPixelStorei(GL_UNPACK_ROW_LENGTH,row);
++        glPixelStorei(GL_UNPACK_SKIP_PIXELS,sx);glPixelStorei(GL_UNPACK_SKIP_ROWS,sy);
++        glBindBuffer(GL_PIXEL_UNPACK_BUFFER,pbo);
++        void_log("[smaa] pipeline ready=%d input=%dx%d",okay,w,h);
++    }
++    if(okay){
++        glDisable(GL_DEPTH_TEST);glDisable(GL_STENCIL_TEST);glDisable(GL_CULL_FACE);
++        glDisable(GL_BLEND);glDisable(GL_SCISSOR_TEST);glBindVertexArray(fx36.array);
++        glViewport(0,0,w,h);
++        glClearColor(0.f,0.f,0.f,0.f);
++        r36_pass(P_EDGE,T_EDGE,source);glDrawArrays(GL_TRIANGLES,0,3);
++        r36_pass(P_WEIGHT,T_WEIGHT,fx36.tex[T_EDGE]);
++        r36_source(1,fx36.tex[T_AREA],0);r36_source(2,fx36.tex[T_SEARCH],1);
++        glDrawArrays(GL_TRIANGLES,0,3);
++        r36_pass(P_BLEND,T_BLEND,source);r36_source(1,fx36.tex[T_WEIGHT],0);
++        glDrawArrays(GL_TRIANGLES,0,3);
++    }
++    for(int k=0;k<3;k++){activate_unit(20+k);glBindTexture(GL_TEXTURE_2D,0);glBindSampler(20+k,0);}
++    glBindVertexArray(vao);glUseProgram((GLuint)saved);
++    bind_framebuffer(GL_DRAW_FRAMEBUFFER,drawable);
++    raster_state_valid=0;
++    GLenum err=glGetError();
++    if(!okay || err!=GL_NO_ERROR){
++        void_log("[smaa] fallback=off gl=%04x init=%d",err,okay);
++        r36_free();fx36.bad=1;return;
++    }
++    bind_framebuffer(GL_READ_FRAMEBUFFER,fx36.fb[T_BLEND]);
++    if(++fx36.draws==1 || fx36.draws%300==0)void_log("[smaa] active frames=%u",fx36.draws);
++}
+--- a/ios/ios_main.m
++++ b/ios/ios_main.m
+@@ -247,6 +247,7 @@
+ }
+ -(void)viewDidLoad {
+     [super viewDidLoad];owner=self;
++    DS2MigrateAA();
+     self.view.backgroundColor=UIColor.blackColor;
+     self.view.overrideUserInterfaceStyle=UIUserInterfaceStyleDark;
+     _gradient=[CAGradientLayer layer];
+@@ -256,7 +257,7 @@
+     [self.view.layer addSublayer:_gradient];
+     _panel=[UIView new];[self.view addSubview:_panel];
+     UIColor *muted=[UIColor colorWithRed:.64 green:.75 blue:.79 alpha:1];
+-    _tag=label([NSBundle.mainBundle.infoDictionary[@"DS2LCSharedData"] boolValue]?@"R0.9.5 LC":@"R0.9.5",12,UIFontWeightMedium,cyan());
++    _tag=label([NSBundle.mainBundle.infoDictionary[@"DS2LCSharedData"] boolValue]?@"R0.9.6 LC":@"R0.9.6",12,UIFontWeightMedium,cyan());
+     _tag.font=[UIFont monospacedSystemFontOfSize:12 weight:UIFontWeightMedium];
+     _logo=label(@"DeadSpace2Port",40,UIFontWeightHeavy,UIColor.whiteColor);
+     _logo.numberOfLines=2;_logo.adjustsFontSizeToFitWidth=YES;_logo.minimumScaleFactor=.55;
+@@ -290,7 +291,7 @@
+     if([NSFileManager.defaultManager attributesOfItemAtPath:file error:NULL].fileSize>(1u<<20))
+         logFile=fopen(file.fileSystemRepresentation,"w");
+     else logFile=fopen(file.fileSystemRepresentation,"a");
+-    ios_trace("[ios] DeadSpace2Port R0.9.5 0.85.5 launch %lld arm64 AOT",(long long)time(NULL));
++    ios_trace("[ios] DeadSpace2Port R0.9.6 0.85.6 launch %lld arm64 AOT",(long long)time(NULL));
+     NSNotificationCenter *nc=NSNotificationCenter.defaultCenter;
+     [nc addObserver:self selector:@selector(background:) name:UIApplicationWillResignActiveNotification object:nil];
+     [nc addObserver:self selector:@selector(background:) name:UIApplicationDidEnterBackgroundNotification object:nil];
+@@ -308,7 +309,15 @@
+ }
+ -(void)viewDidAppear:(BOOL)animated{
+     [super viewDidAppear:animated];
+-    if(!_playing&&!_ended)DS2AutoCheckGitHubUpdate(self);
++    if(!_playing&&!_ended){
++        __weak DS2Launcher *weakSelf=self;
++        if(!DS2ShowAANotice(self,^{
++            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,500*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
++                DS2Launcher *owner=weakSelf;
++                if(owner&&!owner->_playing&&!owner->_ended)DS2AutoCheckGitHubUpdate(owner);
++            });
++        }))DS2AutoCheckGitHubUpdate(self);
++    }
+ }
+ -(void)options:(UIButton*)sender{
+     __weak DS2Launcher *weakSelf=self;

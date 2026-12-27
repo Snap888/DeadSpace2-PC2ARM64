@@ -1,0 +1,1908 @@
+--- a/ds2-settings.json
++++ b/ds2-settings.json
+@@ -1 +1,1170 @@
+-{"version":40,"items":[{"id":"mode","title":"操作方式","section":"操控","values":[3,4,5,2,7],"labels":["SomJs小巧思","DV机小巧思","XInput 手柄（无显示）","双摇杆","Latter_Brilliant compat"],"default":3,"note":"收起状态从 RIG 向内拖动扇选换枪。点开 RIG 后长按 RIG 或点指路开始导航，交互键长按默认起飞/降落且可在两个小巧思偏好中修改。展开层底部按钮负责无重力动作。左上箭头上划出拳、下划踩踏。 Latter_Brilliant compat 为固定触屏预设，地面左上角在有可交互目标时显示交互或按住交互，平时上滑近战、下滑踩踏。右半屏轻点瞄准或开火。","game":"","kind":"bool","marker":false,"quick":true},{"id":"resolution","title":"分辨率","section":"显示","values":[0,540,720,900,1080],"labels":["原生 1∶1","智能 540p","智能 720p","智能 900p","智能 1080p"],"default":720,"note":"原生匹配应用窗口。智能按屏幕比例适配，数字为基础短边上限。","game":"","kind":"bool","marker":false,"quick":true},{"id":"fps","title":"帧率","section":"显示","values":[30,45,60,90,120],"labels":["30 FPS","45 FPS","60 FPS","90 FPS（实验）","120 FPS（实验）"],"default":30,"note":"90 / 120 帧为实验档。超出屏幕能力会降档，实际帧率受温度、系统与画质影响。","game":"","kind":"bool","marker":true,"quick":true},{"id":"autoRefresh","title":"自动匹配刷新率","section":"显示","values":[0,1],"labels":["关","开"],"default":1,"note":"仅游戏窗口生效。优先匹配整数倍，45 帧优先请求 90 Hz。关闭后由系统选择。","game":"","kind":"bool","marker":true,"quick":false},{"id":"vsync","title":"垂直同步","section":"显示","values":[0,1],"labels":["关","开"],"default":1,"note":"建议开启。关闭时请求取消 EGL 同步等待，仍保留限帧。系统合成与驱动可能继续同步。","game":"","kind":"bool","marker":true,"quick":false},{"id":"fxaa","title":"抗锯齿","section":"显示","values":[0,1,2],"labels":["关","FXAA","SMAA 1×"],"default":1,"note":"FXAA 更柔和，SMAA 1× 侧重斜边。超采样与锐化在全部设置项的显示组。","game":"QualityOptions.EdgeAA","kind":"bool","marker":true,"quick":true},{"id":"af","title":"各向异性过滤","section":"显示","values":[0,2,4,8,16],"labels":["游戏默认","2×","4×","8×","16×"],"default":0,"note":"改善斜视地面与墙面的纹理清晰度，倍率受设备支持限制。","game":"","kind":"bool","marker":true,"quick":false},{"id":"Shadows","title":"阴影","section":"图像细节","values":[0,1],"labels":["低","高"],"default":1,"note":"","game":"QualityOptions.Shadows","kind":"int","marker":false,"quick":false},{"id":"ShaderQuality","title":"着色质量","section":"图像细节","values":[0,1],"labels":["低","高"],"default":1,"note":"","game":"QualityOptions.ShaderQuality","kind":"int","marker":false,"quick":false},{"id":"HighLightQuality","title":"高质量光照","section":"图像细节","values":[0,1],"labels":["关","开"],"default":1,"note":"","game":"QualityOptions.HighLightQuality","kind":"bool","marker":false,"quick":false},{"id":"Decals","title":"表面贴花","section":"图像细节","values":[0,1],"labels":["关","开"],"default":1,"note":"","game":"QualityOptions.Decals","kind":"bool","marker":false,"quick":false},{"id":"Bloom","title":"泛光","section":"图像细节","values":[0,1],"labels":["关","开"],"default":1,"note":"","game":"QualityOptions.Bloom","kind":"bool","marker":false,"quick":false},{"id":"Glow","title":"发光","section":"图像细节","values":[0,1],"labels":["关","开"],"default":1,"note":"","game":"QualityOptions.Glow","kind":"bool","marker":false,"quick":false},{"id":"DoF","title":"景深","section":"图像细节","values":[0,1],"labels":["关","开"],"default":1,"note":"","game":"QualityOptions.DoF","kind":"bool","marker":false,"quick":false},{"id":"Blur","title":"画面模糊","section":"图像细节","values":[0,1],"labels":["关","开"],"default":1,"note":"","game":"QualityOptions.Blur","kind":"bool","marker":false,"quick":false},{"id":"ActorMotionBlur","title":"角色动态模糊","section":"图像细节","values":[0,1],"labels":["关","开"],"default":1,"note":"","game":"QualityOptions.ActorMotionBlur","kind":"bool","marker":false,"quick":false},{"id":"Distortion","title":"扭曲效果","section":"图像细节","values":[0,1],"labels":["关","开"],"default":1,"note":"","game":"QualityOptions.Distortion","kind":"bool","marker":false,"quick":false},{"id":"Flare","title":"镜头光晕","section":"图像细节","values":[0,1],"labels":["关","开"],"default":1,"note":"","game":"QualityOptions.Flare","kind":"bool","marker":false,"quick":false},{"id":"ManipColor","title":"色彩处理","section":"图像细节","values":[0,1],"labels":["关","开"],"default":1,"note":"","game":"QualityOptions.ManipColor","kind":"bool","marker":false,"quick":false},{"id":"subtitles","title":"字幕","section":"声音与字幕","values":[0,1],"labels":["关","开"],"default":1,"note":"","game":"Audio.Subtitles","kind":"bool","marker":false,"quick":false},{"id":"MusicVol","title":"音乐","section":"声音与字幕","values":[0,10,20,30,40,50,60,70,80,90,100],"labels":["0%","10%","20%","30%","40%","50%","60%","70%","80%","90%","100%"],"default":100,"note":"","game":"Audio.MusicVol","kind":"pct","marker":false,"quick":false},{"id":"SFXVol","title":"音效","section":"声音与字幕","values":[0,10,20,30,40,50,60,70,80,90,100],"labels":["0%","10%","20%","30%","40%","50%","60%","70%","80%","90%","100%"],"default":100,"note":"","game":"Audio.SFXVol","kind":"pct","marker":false,"quick":false},{"id":"VoiceVol","title":"语音","section":"声音与字幕","values":[0,10,20,30,40,50,60,70,80,90,100],"labels":["0%","10%","20%","30%","40%","50%","60%","70%","80%","90%","100%"],"default":100,"note":"","game":"Audio.VoiceVol","kind":"pct","marker":false,"quick":false},{"id":"sensitivity","title":"滑动视角灵敏度","section":"操控","values":[50,75,100,125,150,175,200,250,300,400,500,750,1000,1250,1500],"labels":["50%","75%","100%","125%","150%","175%","200%","250%","300% · 实验","400% · 实验","500% · 实验","750% · 实验","1000% · 实验","1250% · 实验","1500% · 实验"],"default":100,"note":"调节右半屏视角的基础响应，三个触控方案共用。300%以上采用软化曲线，仍会明显加快。无重力状态沿用此值。","game":"","kind":"bool","marker":false,"quick":false},{"id":"opacity","title":"屏幕按键不透明度","section":"操控","values":[25,40,55,70,85,100],"labels":["25%","40%","55%","70%","85%","100%"],"default":100,"note":"","game":"","kind":"bool","marker":false,"quick":false},{"id":"invertX","title":"反转水平视角","section":"操控","values":[0,1],"labels":["关","开"],"default":0,"note":"","game":"Control.InvertX","kind":"bool","marker":false,"quick":false},{"id":"invertY","title":"反转垂直视角","section":"操控","values":[0,1],"labels":["关","开"],"default":0,"note":"","game":"Control.InvertY","kind":"bool","marker":false,"quick":false},{"id":"assist","title":"辅助瞄准","section":"操控","values":[0,1],"labels":["关","开"],"default":1,"note":"","game":"Control.AimAssistEnabled","kind":"bool","marker":false,"quick":false},{"id":"history","title":"摇杆输入历史修正","section":"补丁选项","values":[0,1],"labels":["关","开"],"default":1,"note":"改善摇杆回中后的输入残留。","game":"","kind":"bool","marker":true,"quick":false},{"id":"abxy","title":"交换 ABXY 按键","section":"补丁选项","values":[0,1],"labels":["关","开"],"default":0,"note":"同步交换虚拟按键的位置和触发动作。","game":"","kind":"bool","marker":true,"quick":false},{"id":"skip","title":"跳过片头标志","section":"补丁选项","values":[0,1],"labels":["关","开"],"default":0,"note":"跳过开场标志影片，保留剧情过场。","game":"","kind":"bool","marker":true,"quick":false},{"id":"supersample","title":"超采样倍率","section":"显示","values":[100,125,150,200],"labels":["关","1.25×","1.5×","2×"],"default":100,"note":"在选定分辨率上提高渲染宽高后缩回。2× 需要四倍像素，显存和耗电增加。过大时自动降低倍率。","game":"","kind":"bool","marker":true,"quick":false},{"id":"sharpen","title":"画面锐化","section":"显示","values":[0,25,50,75],"labels":["关","轻度","中等","强"],"default":0,"note":"增强游戏画面中的纹理与细线。建议从轻度开始，过强可能突出锯齿。","game":"","kind":"bool","marker":false,"quick":false},{"id":"fontScale","title":"字幕字号","section":"声音与字幕","values":[0,100,110,125,150,175],"labels":["原版限制","随分辨率 · 1×","随分辨率 · 1.1×","随分辨率 · 1.25×","随分辨率 · 1.5×","随分辨率 · 1.75×"],"default":100,"note":"Marker Patch 字幕缩放。「随分辨率」解除原版字号上限。放大字幕可能导致中文字幕额外分段显示，长句也可能换行或超出边界。","game":"","kind":"bool","marker":true,"quick":false},{"id":"aimSensitivity","title":"瞄准灵敏度","note":"200%约等于未瞄准速度，300%以上采用软化曲线，2500%为极快触屏实验档。","section":"操控","values":[40,50,65,75,85,100,115,125,150,175,200,250,300,350,400,500,750,1000,1250,1500,1750,2000,2250,2500],"labels":["40%","50%","65%","75%","85%","100%","115%","125%","150%","175%","200% · 未瞄准基准","250%","300% · 实验","350% · 实验","400% · 实验","500% · 实验","750% · 实验","1000% · 实验","1250% · 实验","1500% · 实验","1750% · 实验","2000% · 实验","2250% · 实验","2500% · 实验"],"default":100,"quick":true,"marker":false},{"id":"stateOverlay","title":"状态诊断悬浮窗","section":"调试","values":[0,1],"labels":["关","开"],"default":0,"note":"显示场景、S5、输入和存档状态，仅用于诊断，不影响游戏逻辑。","game":"","kind":"bool","marker":false,"quick":false},{"id":"rumbleEnabled","title":"启用游戏震动","section":"操控","values":[0,1],"labels":["关","开"],"default":0,"note":"跟随游戏的震动信号，不影响触屏按键反馈。","game":"","kind":"bool","marker":false,"quick":false},{"id":"rumbleMode","title":"震动输出","section":"操控","values":[0,1,2],"labels":["自动","仅手柄","仅机身"],"default":0,"note":"自动优先使用正在操作的手柄，手柄没有可用马达时转到机身。","game":"","kind":"int","marker":false,"quick":false},{"id":"rumbleStrength","title":"震动强度","section":"操控","values":[10,20,30,40,50,60,70,80,90,100],"labels":["10%","20%","30%","40%","50%","60%","70%","80%","90%","100%"],"default":70,"note":"不支持振幅调节的马达会用震动时长模拟强度。","game":"","kind":"int","marker":false,"quick":false}],"groups":["操控","显示","图像细节","声音与字幕","补丁选项","调试"],"intro":"本软件依赖玩家自备的《死亡空间 2》PC 游戏数据。运行时使用 ARM64 静态重编译和 OpenGL ES 3，无需 JIT。 启动器中的游戏设置优先覆盖运行前的通用选项，小巧思只保存触控布局、手势和方案专属动作。","patch":"本软件集成了 Wemino / MarkerPatch 的 FXAA 和 SMAA 1× 着色器及查找表，移植了 FontScaling 字幕缩放，并移植了部分图像和输入修正。参考 VSyncRefreshRateFix 校正游戏帧间隔，安卓端负责限帧、屏幕刷新率和垂直同步。超采样和锐化由安卓端实现。Logo 来自原项目。无需安装 Windows 插件，启动器选项优先于 MarkerPatch.ini。","parts":["Marker Patch  ·  Wemino\nFXAA、SMAA、FontScaling、VSyncRefreshRateFix 与其他补丁功能参考，随附项目许可文本。\ngithub.com/Wemino/MarkerPatch","Plastiquewind  ·  移植工具链\nx86-recomp-lifter 离线重编译，android-win32-d3d9-host 提供 Win32 / D3D9 兼容层。宿主源自 phys-winner 的移植工作。GPL-3.0-or-later。","渲染与运行库\nMojoShader 负责着色器转换，使用 zlib 许可。dlmalloc 负责内存分配，使用 MIT-0 许可。包含 FSR 1 相关代码与 MIT 许可声明。","内容与存档\n本体使用 DAT 与 movies/en。汉化和 Severed 需另备对应数据。软件不提供原版游戏资源包。游戏名称和标识归各自权利人所有。本项目为非官方移植。"],"ios":"iOS 15 或更高版本 · ARM64 · OpenGL ES 3 · AudioQueue。此包按 LiveContainer 文稿目录适配。","android":"Android 10 或更高版本 · ARM64 · OpenGL ES 3 · AAudio。"}
+\ No newline at end of file
++{
++  "version": 40,
++  "items": [
++    {
++      "id": "mode",
++      "title": "操作方式",
++      "section": "操控",
++      "values": [
++        3,
++        4,
++        5,
++        2,
++        7
++      ],
++      "labels": [
++        "SomJs小巧思",
++        "DV机小巧思",
++        "XInput 手柄（无显示）",
++        "双摇杆",
++        "Latter_Brilliant compat"
++      ],
++      "default": 3,
++      "note": "收起状态从 RIG 向内拖动扇选换枪。点开 RIG 后长按 RIG 或点指路开始导航，交互键长按默认起飞/降落且可在两个小巧思偏好中修改。展开层底部按钮负责无重力动作。左上箭头上划出拳、下划踩踏。 Latter_Brilliant compat 为固定触屏预设，地面左上角在有可交互目标时显示交互或按住交互，平时上滑近战、下滑踩踏。右半屏轻点瞄准或开火。",
++      "game": "",
++      "kind": "bool",
++      "marker": false,
++      "quick": true
++    },
++    {
++      "id": "resolution",
++      "title": "分辨率",
++      "section": "显示",
++      "values": [
++        0,
++        540,
++        720,
++        900,
++        1080
++      ],
++      "labels": [
++        "原生 1∶1",
++        "智能 540p",
++        "智能 720p",
++        "智能 900p",
++        "智能 1080p"
++      ],
++      "default": 720,
++      "note": "原生匹配应用窗口。智能按屏幕比例适配，数字为基础短边上限。",
++      "game": "",
++      "kind": "bool",
++      "marker": false,
++      "quick": true
++    },
++    {
++      "id": "fps",
++      "title": "帧率",
++      "section": "显示",
++      "values": [
++        30,
++        45,
++        60,
++        90,
++        120
++      ],
++      "labels": [
++        "30 FPS",
++        "45 FPS",
++        "60 FPS",
++        "90 FPS（实验）",
++        "120 FPS（实验）"
++      ],
++      "default": 30,
++      "note": "90 / 120 帧为实验档。超出屏幕能力会降档，实际帧率受温度、系统与画质影响。",
++      "game": "",
++      "kind": "bool",
++      "marker": true,
++      "quick": true
++    },
++    {
++      "id": "autoRefresh",
++      "title": "自动匹配刷新率",
++      "section": "显示",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "关",
++        "开"
++      ],
++      "default": 1,
++      "note": "仅游戏窗口生效。优先匹配整数倍，45 帧优先请求 90 Hz。关闭后由系统选择。",
++      "game": "",
++      "kind": "bool",
++      "marker": true,
++      "quick": false
++    },
++    {
++      "id": "vsync",
++      "title": "垂直同步",
++      "section": "显示",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "关",
++        "开"
++      ],
++      "default": 1,
++      "note": "建议开启。关闭时请求取消 EGL 同步等待，仍保留限帧。系统合成与驱动可能继续同步。",
++      "game": "",
++      "kind": "bool",
++      "marker": true,
++      "quick": false
++    },
++    {
++      "id": "fxaa",
++      "title": "抗锯齿",
++      "section": "显示",
++      "values": [
++        0,
++        1,
++        2
++      ],
++      "labels": [
++        "关",
++        "FXAA",
++        "SMAA 1×"
++      ],
++      "default": 2,
++      "note": "默认 SMAA 1×。FXAA 在部分设备上会出现拉丝、竖纹等画面异常。更改后保存并重新启动游戏。",
++      "game": "QualityOptions.EdgeAA",
++      "kind": "bool",
++      "marker": true,
++      "quick": true
++    },
++    {
++      "id": "af",
++      "title": "各向异性过滤",
++      "section": "显示",
++      "values": [
++        0,
++        2,
++        4,
++        8,
++        16
++      ],
++      "labels": [
++        "游戏默认",
++        "2×",
++        "4×",
++        "8×",
++        "16×"
++      ],
++      "default": 0,
++      "note": "改善斜视地面与墙面的纹理清晰度，倍率受设备支持限制。",
++      "game": "",
++      "kind": "bool",
++      "marker": true,
++      "quick": false
++    },
++    {
++      "id": "Shadows",
++      "title": "阴影",
++      "section": "图像细节",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "低",
++        "高"
++      ],
++      "default": 1,
++      "note": "",
++      "game": "QualityOptions.Shadows",
++      "kind": "int",
++      "marker": false,
++      "quick": false
++    },
++    {
++      "id": "ShaderQuality",
++      "title": "着色质量",
++      "section": "图像细节",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "低",
++        "高"
++      ],
++      "default": 1,
++      "note": "",
++      "game": "QualityOptions.ShaderQuality",
++      "kind": "int",
++      "marker": false,
++      "quick": false
++    },
++    {
++      "id": "HighLightQuality",
++      "title": "高质量光照",
++      "section": "图像细节",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "关",
++        "开"
++      ],
++      "default": 1,
++      "note": "",
++      "game": "QualityOptions.HighLightQuality",
++      "kind": "bool",
++      "marker": false,
++      "quick": false
++    },
++    {
++      "id": "Decals",
++      "title": "表面贴花",
++      "section": "图像细节",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "关",
++        "开"
++      ],
++      "default": 1,
++      "note": "",
++      "game": "QualityOptions.Decals",
++      "kind": "bool",
++      "marker": false,
++      "quick": false
++    },
++    {
++      "id": "Bloom",
++      "title": "泛光",
++      "section": "图像细节",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "关",
++        "开"
++      ],
++      "default": 1,
++      "note": "",
++      "game": "QualityOptions.Bloom",
++      "kind": "bool",
++      "marker": false,
++      "quick": false
++    },
++    {
++      "id": "Glow",
++      "title": "发光",
++      "section": "图像细节",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "关",
++        "开"
++      ],
++      "default": 1,
++      "note": "",
++      "game": "QualityOptions.Glow",
++      "kind": "bool",
++      "marker": false,
++      "quick": false
++    },
++    {
++      "id": "DoF",
++      "title": "景深",
++      "section": "图像细节",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "关",
++        "开"
++      ],
++      "default": 1,
++      "note": "",
++      "game": "QualityOptions.DoF",
++      "kind": "bool",
++      "marker": false,
++      "quick": false
++    },
++    {
++      "id": "Blur",
++      "title": "画面模糊",
++      "section": "图像细节",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "关",
++        "开"
++      ],
++      "default": 1,
++      "note": "",
++      "game": "QualityOptions.Blur",
++      "kind": "bool",
++      "marker": false,
++      "quick": false
++    },
++    {
++      "id": "ActorMotionBlur",
++      "title": "角色动态模糊",
++      "section": "图像细节",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "关",
++        "开"
++      ],
++      "default": 1,
++      "note": "",
++      "game": "QualityOptions.ActorMotionBlur",
++      "kind": "bool",
++      "marker": false,
++      "quick": false
++    },
++    {
++      "id": "Distortion",
++      "title": "扭曲效果",
++      "section": "图像细节",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "关",
++        "开"
++      ],
++      "default": 1,
++      "note": "",
++      "game": "QualityOptions.Distortion",
++      "kind": "bool",
++      "marker": false,
++      "quick": false
++    },
++    {
++      "id": "Flare",
++      "title": "镜头光晕",
++      "section": "图像细节",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "关",
++        "开"
++      ],
++      "default": 1,
++      "note": "",
++      "game": "QualityOptions.Flare",
++      "kind": "bool",
++      "marker": false,
++      "quick": false
++    },
++    {
++      "id": "ManipColor",
++      "title": "色彩处理",
++      "section": "图像细节",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "关",
++        "开"
++      ],
++      "default": 1,
++      "note": "",
++      "game": "QualityOptions.ManipColor",
++      "kind": "bool",
++      "marker": false,
++      "quick": false
++    },
++    {
++      "id": "subtitles",
++      "title": "字幕",
++      "section": "声音与字幕",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "关",
++        "开"
++      ],
++      "default": 1,
++      "note": "",
++      "game": "Audio.Subtitles",
++      "kind": "bool",
++      "marker": false,
++      "quick": false
++    },
++    {
++      "id": "MusicVol",
++      "title": "音乐",
++      "section": "声音与字幕",
++      "values": [
++        0,
++        10,
++        20,
++        30,
++        40,
++        50,
++        60,
++        70,
++        80,
++        90,
++        100
++      ],
++      "labels": [
++        "0%",
++        "10%",
++        "20%",
++        "30%",
++        "40%",
++        "50%",
++        "60%",
++        "70%",
++        "80%",
++        "90%",
++        "100%"
++      ],
++      "default": 100,
++      "note": "",
++      "game": "Audio.MusicVol",
++      "kind": "pct",
++      "marker": false,
++      "quick": false
++    },
++    {
++      "id": "SFXVol",
++      "title": "音效",
++      "section": "声音与字幕",
++      "values": [
++        0,
++        10,
++        20,
++        30,
++        40,
++        50,
++        60,
++        70,
++        80,
++        90,
++        100
++      ],
++      "labels": [
++        "0%",
++        "10%",
++        "20%",
++        "30%",
++        "40%",
++        "50%",
++        "60%",
++        "70%",
++        "80%",
++        "90%",
++        "100%"
++      ],
++      "default": 100,
++      "note": "",
++      "game": "Audio.SFXVol",
++      "kind": "pct",
++      "marker": false,
++      "quick": false
++    },
++    {
++      "id": "VoiceVol",
++      "title": "语音",
++      "section": "声音与字幕",
++      "values": [
++        0,
++        10,
++        20,
++        30,
++        40,
++        50,
++        60,
++        70,
++        80,
++        90,
++        100
++      ],
++      "labels": [
++        "0%",
++        "10%",
++        "20%",
++        "30%",
++        "40%",
++        "50%",
++        "60%",
++        "70%",
++        "80%",
++        "90%",
++        "100%"
++      ],
++      "default": 100,
++      "note": "",
++      "game": "Audio.VoiceVol",
++      "kind": "pct",
++      "marker": false,
++      "quick": false
++    },
++    {
++      "id": "sensitivity",
++      "title": "普通视角灵敏度",
++      "section": "操控",
++      "values": [
++        50,
++        75,
++        100,
++        125,
++        150,
++        175,
++        200,
++        250,
++        300,
++        400,
++        500,
++        750,
++        1000,
++        1250,
++        1500
++      ],
++      "labels": [
++        "50%",
++        "75%",
++        "100%",
++        "125%",
++        "150%",
++        "175%",
++        "200%",
++        "250%",
++        "300% · 实验",
++        "400% · 实验",
++        "500% · 实验",
++        "750% · 实验",
++        "1000% · 实验",
++        "1250% · 实验",
++        "1500% · 实验"
++      ],
++      "default": 100,
++      "note": "调节右侧滑动的转向速度。超过 300% 后增幅放缓。",
++      "game": "",
++      "kind": "bool",
++      "marker": false,
++      "quick": false
++    },
++    {
++      "id": "opacity",
++      "title": "屏幕按键不透明度",
++      "section": "操控",
++      "values": [
++        25,
++        40,
++        55,
++        70,
++        85,
++        100
++      ],
++      "labels": [
++        "25%",
++        "40%",
++        "55%",
++        "70%",
++        "85%",
++        "100%"
++      ],
++      "default": 100,
++      "note": "",
++      "game": "",
++      "kind": "bool",
++      "marker": false,
++      "quick": false
++    },
++    {
++      "id": "invertX",
++      "title": "反转水平视角",
++      "section": "操控",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "关",
++        "开"
++      ],
++      "default": 0,
++      "note": "",
++      "game": "Control.InvertX",
++      "kind": "bool",
++      "marker": false,
++      "quick": false
++    },
++    {
++      "id": "invertY",
++      "title": "反转垂直视角",
++      "section": "操控",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "关",
++        "开"
++      ],
++      "default": 0,
++      "note": "",
++      "game": "Control.InvertY",
++      "kind": "bool",
++      "marker": false,
++      "quick": false
++    },
++    {
++      "id": "assist",
++      "title": "辅助瞄准",
++      "section": "操控",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "关",
++        "开"
++      ],
++      "default": 1,
++      "note": "",
++      "game": "Control.AimAssistEnabled",
++      "kind": "bool",
++      "marker": false,
++      "quick": false
++    },
++    {
++      "id": "history",
++      "title": "摇杆输入历史修正",
++      "section": "补丁选项",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "关",
++        "开"
++      ],
++      "default": 1,
++      "note": "改善摇杆回中后的输入残留。",
++      "game": "",
++      "kind": "bool",
++      "marker": true,
++      "quick": false
++    },
++    {
++      "id": "abxy",
++      "title": "交换 ABXY 按键",
++      "section": "补丁选项",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "关",
++        "开"
++      ],
++      "default": 0,
++      "note": "同步交换虚拟按键的位置和触发动作。",
++      "game": "",
++      "kind": "bool",
++      "marker": true,
++      "quick": false
++    },
++    {
++      "id": "skip",
++      "title": "跳过片头标志",
++      "section": "补丁选项",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "关",
++        "开"
++      ],
++      "default": 0,
++      "note": "跳过开场标志影片，保留剧情过场。",
++      "game": "",
++      "kind": "bool",
++      "marker": true,
++      "quick": false
++    },
++    {
++      "id": "supersample",
++      "title": "超采样倍率",
++      "section": "显示",
++      "values": [
++        100,
++        125,
++        150,
++        200
++      ],
++      "labels": [
++        "关",
++        "1.25×",
++        "1.5×",
++        "2×"
++      ],
++      "default": 100,
++      "note": "在选定分辨率上提高渲染宽高后缩回。2× 需要四倍像素，显存和耗电增加。过大时自动降低倍率。",
++      "game": "",
++      "kind": "bool",
++      "marker": true,
++      "quick": false
++    },
++    {
++      "id": "sharpen",
++      "title": "画面锐化",
++      "section": "显示",
++      "values": [
++        0,
++        25,
++        50,
++        75
++      ],
++      "labels": [
++        "关",
++        "轻度",
++        "中等",
++        "强"
++      ],
++      "default": 0,
++      "note": "增强游戏画面中的纹理与细线。建议从轻度开始，过强可能突出锯齿。",
++      "game": "",
++      "kind": "bool",
++      "marker": false,
++      "quick": false
++    },
++    {
++      "id": "bufferCompat",
++      "title": "缓冲区兼容模式",
++      "section": "显示",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "关",
++        "开"
++      ],
++      "default": 0,
++      "quick": false,
++      "marker": false,
++      "kind": "bool",
++      "game": "",
++      "note": "遇到画面拉伸、彩色乱线或竖条时可试用。改用有序上传，可能降低帧率。保存后重新启动游戏。"
++    },
++    {
++      "id": "stripeProbe",
++      "title": "花屏诊断",
++      "section": "显示",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "关",
++        "开"
++      ],
++      "default": 0,
++      "quick": false,
++      "marker": false,
++      "kind": "bool",
++      "game": "",
++      "note": "对比游戏画面和显示输出，最多采样 15 分钟，只写统计值。可能降低帧率。第一轮对比请先关闭。"
++    },
++    {
++      "id": "fontScale",
++      "title": "字幕字号",
++      "section": "声音与字幕",
++      "values": [
++        0,
++        100,
++        110,
++        125,
++        150,
++        175
++      ],
++      "labels": [
++        "原版限制",
++        "随分辨率 · 1×",
++        "随分辨率 · 1.1×",
++        "随分辨率 · 1.25×",
++        "随分辨率 · 1.5×",
++        "随分辨率 · 1.75×"
++      ],
++      "default": 100,
++      "note": "Marker Patch 字幕缩放。「随分辨率」解除原版字号上限。放大字幕可能导致中文字幕额外分段显示，长句也可能换行或超出边界。",
++      "game": "",
++      "kind": "bool",
++      "marker": true,
++      "quick": false
++    },
++    {
++      "id": "directLook",
++      "title": "右侧滑动转向",
++      "section": "操控",
++      "values": [
++        0,
++        1,
++        2
++      ],
++      "labels": [
++        "原版",
++        "标准",
++        "增强"
++      ],
++      "default": 2,
++      "note": "标准和增强按滑动距离转向，地面和飞行都能用。增强比标准多转约 33%。原版沿用摇杆响应。",
++      "game": "",
++      "kind": "int",
++      "quick": false,
++      "marker": false
++    },
++    {
++      "id": "gyroMode",
++      "title": "陀螺仪",
++      "section": "操控",
++      "values": [
++        0,
++        1,
++        2
++      ],
++      "labels": [
++        "关",
++        "仅瞄准",
++        "游玩全程"
++      ],
++      "default": 0,
++      "note": "支持地面和飞行。进入菜单、失去焦点或连接实体手柄时暂停。",
++      "game": "",
++      "kind": "int",
++      "quick": false,
++      "marker": false
++    },
++    {
++      "id": "gyroSpeed",
++      "title": "陀螺仪灵敏度",
++      "section": "操控",
++      "values": [
++        25,
++        50,
++        75,
++        100,
++        125,
++        150,
++        175,
++        200,
++        250,
++        300,
++        350,
++        400
++      ],
++      "labels": [
++        "25%",
++        "50%",
++        "75%",
++        "100%",
++        "125%",
++        "150%",
++        "175%",
++        "200%",
++        "250%",
++        "300%",
++        "350%",
++        "400%"
++      ],
++      "default": 100,
++      "note": "独立于滑动灵敏度。100% 时设备转 10°，请求视角转 10°。",
++      "game": "",
++      "kind": "int",
++      "quick": false,
++      "marker": false
++    },
++    {
++      "id": "aimSensitivity",
++      "title": "瞄准灵敏度",
++      "note": "单独调节举枪转向。在标准或增强模式下，瞄准 200% 约等于普通视角 100%。",
++      "section": "操控",
++      "values": [
++        40,
++        50,
++        65,
++        75,
++        85,
++        100,
++        115,
++        125,
++        150,
++        175,
++        200,
++        250,
++        300,
++        350,
++        400,
++        500,
++        750,
++        1000,
++        1250,
++        1500,
++        1750,
++        2000,
++        2250,
++        2500
++      ],
++      "labels": [
++        "40%",
++        "50%",
++        "65%",
++        "75%",
++        "85%",
++        "100%",
++        "115%",
++        "125%",
++        "150%",
++        "175%",
++        "200% · 未瞄准基准",
++        "250%",
++        "300% · 实验",
++        "350% · 实验",
++        "400% · 实验",
++        "500% · 实验",
++        "750% · 实验",
++        "1000% · 实验",
++        "1250% · 实验",
++        "1500% · 实验",
++        "1750% · 实验",
++        "2000% · 实验",
++        "2250% · 实验",
++        "2500% · 实验"
++      ],
++      "default": 100,
++      "quick": true,
++      "marker": false
++    },
++    {
++      "id": "stateOverlay",
++      "title": "状态诊断悬浮窗",
++      "section": "调试",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "关",
++        "开"
++      ],
++      "default": 0,
++      "note": "显示场景、S5、输入和存档状态，仅用于诊断，不影响游戏逻辑。",
++      "game": "",
++      "kind": "bool",
++      "marker": false,
++      "quick": false
++    },
++    {
++      "id": "rumbleEnabled",
++      "title": "启用游戏震动",
++      "section": "操控",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "关",
++        "开"
++      ],
++      "default": 0,
++      "note": "跟随游戏的震动信号，不影响触屏按键反馈。",
++      "game": "",
++      "kind": "bool",
++      "marker": false,
++      "quick": false
++    },
++    {
++      "id": "rumbleMode",
++      "title": "震动输出",
++      "section": "操控",
++      "values": [
++        0,
++        1,
++        2
++      ],
++      "labels": [
++        "自动",
++        "仅手柄",
++        "仅机身"
++      ],
++      "default": 0,
++      "note": "自动优先使用正在操作的手柄，手柄没有可用马达时转到机身。",
++      "game": "",
++      "kind": "int",
++      "marker": false,
++      "quick": false
++    },
++    {
++      "id": "rumbleStrength",
++      "title": "震动强度",
++      "section": "操控",
++      "values": [
++        10,
++        20,
++        30,
++        40,
++        50,
++        60,
++        70,
++        80,
++        90,
++        100
++      ],
++      "labels": [
++        "10%",
++        "20%",
++        "30%",
++        "40%",
++        "50%",
++        "60%",
++        "70%",
++        "80%",
++        "90%",
++        "100%"
++      ],
++      "default": 70,
++      "note": "不支持振幅调节的马达会用震动时长模拟强度。",
++      "game": "",
++      "kind": "int",
++      "marker": false,
++      "quick": false
++    },
++    {
++      "id": "kinesisLock",
++      "section": "操控",
++      "title": "念力持物锁定",
++      "note": "吸住后右侧只转视角。停下连点，等念力键显示「投掷」再点它。左上可收取或长按放下。三套触控共用。",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "关",
++        "开"
++      ],
++      "default": 0,
++      "game": "",
++      "kind": "bool",
++      "quick": false,
++      "marker": false
++    },
++    {
++      "id": "kinesisSensitivity",
++      "section": "操控",
++      "title": "念力持物灵敏度",
++      "note": "只调整吸住物品后的滑动速度。指定数值后，持物时优先使用此值。",
++      "values": [
++        0,
++        50,
++        75,
++        100,
++        125,
++        150,
++        175,
++        200,
++        250,
++        300,
++        400,
++        500
++      ],
++      "labels": [
++        "跟随瞄准",
++        "50%",
++        "75%",
++        "100%",
++        "125%",
++        "150%",
++        "175%",
++        "200%",
++        "250%",
++        "300%",
++        "400%",
++        "500%"
++      ],
++      "default": 0,
++      "game": "",
++      "kind": "int",
++      "quick": false,
++      "marker": false
++    },
++    {
++      "id": "flightSensitivity",
++      "section": "操控",
++      "title": "无重力飞行灵敏度",
++      "note": "只在飞行时生效。默认沿用当前普通或瞄准设置。转向慢可以先试 150%。",
++      "values": [
++        0,
++        50,
++        75,
++        100,
++        125,
++        150,
++        175,
++        200,
++        250,
++        300,
++        400,
++        500
++      ],
++      "labels": [
++        "跟随视角",
++        "50%",
++        "75%",
++        "100%",
++        "125%",
++        "150%",
++        "175%",
++        "200%",
++        "250%",
++        "300%",
++        "400%",
++        "500%"
++      ],
++      "default": 0,
++      "game": "",
++      "kind": "int",
++      "quick": false,
++      "marker": false
++    }
++  ],
++  "groups": [
++    "操控",
++    "显示",
++    "图像细节",
++    "声音与字幕",
++    "补丁选项",
++    "调试"
++  ],
++  "intro": "本软件依赖玩家自备的《死亡空间 2》PC 游戏数据。运行时使用 ARM64 静态重编译和 OpenGL ES 3，无需 JIT。 启动器中的游戏设置优先覆盖运行前的通用选项，小巧思只保存触控布局、手势和方案专属动作。",
++  "patch": "本软件集成了 Wemino / MarkerPatch 的 FXAA 和 SMAA 1× 着色器及查找表，移植了 FontScaling 字幕缩放，并移植了部分图像和输入修正。参考 VSyncRefreshRateFix 校正游戏帧间隔，安卓端负责限帧、屏幕刷新率和垂直同步。超采样和锐化由安卓端实现。Logo 来自原项目。无需安装 Windows 插件，启动器选项优先于 MarkerPatch.ini。",
++  "parts": [
++    "Marker Patch  ·  Wemino\nFXAA、SMAA、FontScaling、VSyncRefreshRateFix 与其他补丁功能参考，随附项目许可文本。\ngithub.com/Wemino/MarkerPatch",
++    "Plastiquewind  ·  移植工具链\nx86-recomp-lifter 离线重编译，android-win32-d3d9-host 提供 Win32 / D3D9 兼容层。宿主源自 phys-winner 的移植工作。GPL-3.0-or-later。",
++    "渲染与运行库\nMojoShader 负责着色器转换，使用 zlib 许可。dlmalloc 负责内存分配，使用 MIT-0 许可。包含 FSR 1 相关代码与 MIT 许可声明。",
++    "内容与存档\n本体使用 DAT 与 movies/en。汉化和 Severed 需另备对应数据。软件不提供原版游戏资源包。游戏名称和标识归各自权利人所有。本项目为非官方移植。"
++  ],
++  "ios": "iOS 15 或更高版本 · ARM64 · OpenGL ES 3 · AudioQueue。此包按 LiveContainer 文稿目录适配。",
++  "android": "Android 10 或更高版本 · ARM64 · OpenGL ES 3 · AAudio。"
++}
+--- a/src/Diagnostics.java
++++ b/src/Diagnostics.java
+@@ -36,7 +36,7 @@
+     private static String profile(Context c){
+         SharedPreferences p=c.getSharedPreferences("ds2.launcher.34",Context.MODE_PRIVATE);
+         StringBuilder s=new StringBuilder("stored");
+-        for(String k:new String[]{"resolution","fps","supersample","fxaa","sharpen","fontScale","vsync","mode","autoRefresh","rumbleEnabled","rumbleMode","rumbleStrength"}) {
++        for(String k:new String[]{"resolution","fps","supersample","fxaa","sharpen","fontScale","vsync","mode","autoRefresh","bufferCompat","stripeProbe","directLook","gyroMode","gyroSpeed","sensitivity","aimSensitivity","flightSensitivity","kinesisSensitivity","kinesisLock","invertX","invertY","Blur","ActorMotionBlur","DoF","Distortion","Bloom","Glow","Flare","Shadows","ShaderQuality","rumbleEnabled","rumbleMode","rumbleStrength"}) {
+             Object v=p.getAll().get(k);
+             if(v instanceof Number || v instanceof Boolean)s.append(' ').append(k).append('=').append(v);
+         }
+--- a/src/GameActivity.java
++++ b/src/GameActivity.java
+@@ -52,6 +52,14 @@
+                                  int lx, int ly, int rx, int ry);
+ 
+     native void nativeOverlaySwipe(float dx, float dy);
++    native int nativeFlightDrag(float x,float y,boolean aim,int style);
++    native void nativeFlightGyro(double t,float x,float y,int rotation,boolean aim,float gx,float gy);
++    native boolean nativeOverlayDirectLook(float x, float y, boolean aimed, int style);
++    native void nativeOverlayClearLook();
++    native void nativeOverlayGyro(double t,float x,float y,int rotation,boolean aim,float gx,float gy);
++    private native void nativeStripeProbe(boolean enabled, boolean ordered);
++    private GyroLook gyroLook;
++    void setGyroPath(int path) { if (gyroLook!=null) gyroLook.update(path); }
+ 
+     void padKey(int vk, boolean down) {
+         if (vk == 1) nativeButton(down);
+@@ -138,6 +146,7 @@
+         System.loadLibrary("ds2");
+         LauncherSettings config=new LauncherSettings(this);
+         config.patch(packs);
++        nativeStripeProbe(config.value("stripeProbe")==1,config.value("bufferCompat")==1);
+         refreshMatch=new RefreshMatch(this,config.value("fps"),config.value("autoRefresh")==1,config.value("vsync")==1);
+         if(!nativeSettings(config.snapshot(refreshMatch.plan.cap),refreshMatch.plan.guestHz)){
+             android.widget.Toast.makeText(this,"启动器设置读取失败",android.widget.Toast.LENGTH_LONG).show();
+@@ -199,6 +208,14 @@
+         if (pad instanceof SomPad)
+             ((SomPad)pad).setLauncherSensitivities(config.value("sensitivity"),
+                     config.value("aimSensitivity"));
++        if (pad instanceof SomPad) {
++            boolean xFlip=config.value("invertX")!=0,yFlip=config.value("invertY")!=0;
++            ((SomPad)pad).setContextLook(config.value("flightSensitivity"),config.value("kinesisSensitivity"),
++                    config.value("kinesisLock")==1);
++            int gyro=config.value("gyroMode");
++            if(gyro!=0) gyroLook=new GyroLook(this,config.value("gyroSpeed"),xFlip,yFlip);
++            ((SomPad)pad).setDirectLook(config.value("directLook"),gyro,xFlip,yFlip);
++        }
+         if (pad instanceof SomPad)
+             ((SomPad)pad).setDiagnosticOverlay(config.value("stateOverlay") == 1);
+         hardware=new HardwarePad(this,content,pad,config.value("mode")==GamepadState.MODE,
+@@ -253,6 +270,7 @@
+         if(refreshMatch!=null)refreshMatch.pause();
+         super.onPause();
+         guard.pause();
++        setGyroPath(0);
+         if (hardware != null) { hardware.suspend(); nativePause(true); }
+     }
+ 
+@@ -268,6 +286,7 @@
+     protected void onDestroy() {
+         if(refreshMatch!=null)refreshMatch.pause();
+         if(!started && saveLease!=null)saveLease.close();
++        setGyroPath(0);
+         if(hardware!=null)hardware.suspend();
+         guard.close();
+         super.onDestroy();
+--- /dev/null
++++ b/src/GyroLook.java
+@@ -0,0 +1,55 @@
++package io.github.ds2port;
++
++import android.hardware.Sensor;
++import android.hardware.SensorEvent;
++import android.hardware.SensorEventListener;
++import android.hardware.SensorManager;
++import android.os.SystemClock;
++import android.util.Log;
++import android.widget.Toast;
++
++/** Only compact ground cameras subscribe. Registered on the UI looper. */
++final class GyroLook implements SensorEventListener {
++    private final GameActivity host;
++    private final float gainX, gainY;
++    private SensorManager sensors;
++    private int path;
++    private boolean unavailable;
++    private long since;
++
++    GyroLook(GameActivity host, int percent, boolean invertX, boolean invertY) {
++        this.host=host;
++        float gain=Math.max(25,Math.min(400,percent)) / 100f;
++        gainX=invertX?-gain:gain;
++        gainY=invertY?-gain:gain;
++    }
++    void update(int wanted) {
++        if (wanted!=0 && !host.hasWindowFocus()) wanted=0;
++        if (path==wanted || unavailable) return;
++        if(path!=0) sensors.unregisterListener(this);
++        path=0;
++        if(wanted==0) return;
++        try {
++            if(sensors==null) sensors=host.getSystemService(SensorManager.class);
++            Sensor gyro=sensors==null?null:sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
++            since=SystemClock.elapsedRealtimeNanos();
++            if(gyro!=null && sensors.registerListener(this,gyro,10000,0)) {
++                path=wanted;
++                return;
++            }
++        } catch (RuntimeException failure) {
++            Log.w("DS2Look","Unable to start gyroscope",failure);
++        }
++        unavailable=true;
++        Toast.makeText(host,UiLang.t("陀螺仪不可用，仍可滑动转向","Gyroscope unavailable. Swipe to turn."),Toast.LENGTH_LONG).show();
++    }
++    @Override public void onSensorChanged(SensorEvent e) {
++        if(path==0 || e.timestamp<since || !host.hasWindowFocus())return;
++        long age=SystemClock.elapsedRealtimeNanos()-e.timestamp;
++        if(age>100000000L||age< -20000000L)return;
++        int rotation=host.getWindowManager().getDefaultDisplay().getRotation();
++        if(path==3||path==4)host.nativeFlightGyro(e.timestamp*1e-9,e.values[0],e.values[1],rotation,path==4,gainX,gainY);
++        else host.nativeOverlayGyro(e.timestamp*1e-9,e.values[0],e.values[1],rotation,path==2,gainX,gainY);
++    }
++    @Override public void onAccuracyChanged(Sensor sensor,int accuracy) {}
++}
+--- a/src/LauncherSettings.java
++++ b/src/LauncherSettings.java
+@@ -91,6 +91,7 @@
+         try{
+             spec=new JSONObject(asset(app,"ds2-settings.json"));
+             JSONArray rows=spec.getJSONArray("items");
++            migrateAntiAliasing(store);
+             for(int i=0;i<rows.length();i++)items.add(new Field(rows.getJSONObject(i),store));
+         }catch(Exception e){throw new IllegalStateException("启动器设置损坏",e);}
+         migrateAimSensitivity();
+@@ -108,10 +109,25 @@
+         for(int i=0;i<aim.values.length;i++)if(aim.values[i]==selected){aim.index=i;break;}
+         store.edit().putInt("aimSensitivity",aim.value()).apply();
+     }
++    // Earlier launchers persisted either all settings or just the migrated aim speed.
++    private static void migrateAntiAliasing(SharedPreferences p){
++        if(p.contains("smaa96"))return;
++        Object before=p.getAll().get("fxaa");
++        boolean wasDefault=before==null&&(p.contains("aimSensitivity")||p.contains("layout39")||p.contains("mode"));
++        boolean change=wasDefault||Integer.valueOf(1).equals(before);
++        SharedPreferences.Editor e=p.edit().putBoolean("smaa96",true);
++        if(change)e.putInt("fxaa",2).putBoolean("smaa96Notice",true);
++        e.apply();
++    }
++    boolean aaNoticePending(){
++        return Boolean.TRUE.equals(store.getAll().get("smaa96Notice"))&&value("fxaa")==2;
++    }
++    void aaNoticeShown(){store.edit().putBoolean("smaa96Notice",false).apply();}
+     int value(String key){for(Field f:items)if(key.equals(f.id))return f.value();throw new IllegalArgumentException(key);}
+     private Field findField(String key){for(Field f:items)if(key.equals(f.id))return f;throw new IllegalArgumentException(key);}
+     private static boolean launcherOnly(String id){
+-        return id.equals("aimSensitivity")||id.equals("stateOverlay")||id.equals("rumbleEnabled")
++        return id.equals("flightSensitivity")||id.equals("kinesisSensitivity")||id.equals("kinesisLock")
++            ||id.equals("directLook")||id.equals("gyroMode")||id.equals("gyroSpeed")||id.equals("stripeProbe")||id.equals("bufferCompat")||id.equals("aimSensitivity")||id.equals("stateOverlay")||id.equals("rumbleEnabled")
+             ||id.equals("rumbleMode")||id.equals("rumbleStrength");
+     }
+     int[] snapshot(int cap){
+@@ -245,18 +261,18 @@
+             paragraph("Push on the left half for slow walking, push farther for sprinting. Swipe on the right half to turn the camera. Tap empty right-side space to aim. Backward and side movement keep aim. Forward movement while using the right side, firing or holding an object keeps aim until a fresh forward sprint releases it.");
+             if(dv){
+                 paragraph("Tap the upper-left melee area for a punch and swipe down for stomp. While aiming, the upper-left press fires immediately and can be held for automatic fire. Tap empty right-side space for kinesis. While holding an object, the default right-side tap attempts to take it, while the upper-left action throws it.");
+-                paragraph("Tap the far-right sixth of the screen to release aim or drop a held object. Swipes from elsewhere remain camera movement. Weapon switching and alternate fire keep their own buttons and can be held.");
++                paragraph("With Kinesis lock off, tap the far-right sixth to release aim or drop a held object. Swipes from elsewhere remain camera movement. Weapon switching and alternate fire keep their own buttons and can be held.");
+             }else{
+                 paragraph("After aiming with the right half, tap fire. Hold it for continuous fire and tap release-aim to lower the weapon. Swipe up in the upper-left arrow area for melee and down for stomp. Return to the center to cancel. The preference for right-side tap release-aim and the continuous-fire delay are optional.");
+             }
+             title("Interaction and supplies");
+             paragraph("The default interaction is a tap. Swipe up for inventory, down for stomp, left for healing and right for stasis. Hold to preview the directions and return to the center to cancel. In Edit controls → Interaction gestures, the tap, four directions and release action can be assigned separately, such as reload on down-swipe. Hold-interaction is an optional preference.");
+-            paragraph("The held-object preference chooses whether a right-side tap throws or attempts to take the object. The melee button can reserve more top padding, while Compact shortens the default spacing.");
++            paragraph("With Kinesis lock off, the held-object preference chooses whether a right-side tap throws or attempts to take the object. The melee button can reserve more top padding, while Compact shortens the default spacing.");
+             title("RIG and locator");
+             paragraph("The default RIG action is a fan selector when you drag inward from the collapsed button. Tap RIG to open weapons and inventory while the game continues. With stationary RIG hold enabled, hold and release to start navigation. Drag inward to switch weapons, even after the hold threshold. DV enables this by default. You can also tap Locator. Tap an equipment card to switch weapons, with reserve ammunition shown.");
+             paragraph("In zero gravity, hold and release Interact to take off or land. The default cross sends melee up, reload left, stasis right and stomp down. Enable the vertical-swipes option to use Recenter and Land on the upper and lower arms. Each separate bottom button can be hidden. Hold the locator button and drag inward to choose a task, save station, workbench or shop target.");
+             title("Aim and supplies");
+-            paragraph("Weapon switching and alternate fire use the dedicated controls. Tap the ammunition number on a weapon to reload. Standby reload has Visible, Invisible (still tappable) and Disabled modes. When the kinesis button is shown, tap it to pick up or release. Tap the highlighted pentagon on the back to use stasis. With empty energy, the meter tap attempts an energy pack. Tap another body area to use a med pack.");
++            paragraph("Weapon switching and alternate fire use the dedicated controls. Tap the ammunition number on a weapon to reload. Standby reload has Visible, Invisible (still tappable) and Disabled modes. With Kinesis lock off, tap the visible kinesis button to pick up or release. Tap the highlighted pentagon on the back to use stasis. With empty energy, the meter tap attempts an energy pack. Tap another body area to use a med pack.");
+             title("Inventory and facilities");
+             paragraph("When a cyan interaction marker appears near a target, tap the marker or the center interaction prompt. Dragging still controls movement or the camera. Use the interaction button when no marker is available or when a struggle is required.");
+             paragraph("Tap an inventory cell, then choose Action and follow the game command. Shop tabs switch between shop, inventory and safe. Single tap previews an item, double tap on the same item requests a purchase and the confirmation must be selected separately. At a workbench, select equipment and choose Inspect. Tapping a node only moves the highlight. The current reason is shown for occupied, disconnected or unaffordable nodes. Horizontal drag changes pages and vertical drag scrolls long lists.");
+@@ -287,8 +303,13 @@
+             body.addView(v,new LinearLayout.LayoutParams(MATCH,dp(190)));paragraph(caption);
+         }
+         void compactGuide(boolean dv){
+-            title(dv?"DV机的小巧思  ·  三指":"SomJs小巧思  ·  双指");
++            title(dv?UiLang.t("DV机的小巧思  ·  三指","DV Compact · three fingers"):UiLang.t("SomJs小巧思  ·  双指","SomJs Compact · two fingers"));
+             paragraph(UiLang.t("先记住三件事：左半屏负责移动，右半屏负责瞄准和转视角，RIG 负责装备与指路。按钮可以在编辑器里拖动，下面的图只说明默认位置。", "Remember three things: move on the left, aim and look on the right, and use RIG for equipment and navigation. Buttons can be moved in the editor. The diagrams show the default layout."));
++            title(UiLang.t("念力持物锁定 · 三套触控共用","Kinesis lock · all three touch layouts"));
++            paragraph(UiLang.t("可在「操控」开启。吸住后先停下连点，等「已吸住」变成「念力投掷」再点一次。右侧其他位置只能转视角。左上轻点收取，长按放下。关闭后恢复各方案原来的操作。",
++                "Enable Kinesis lock in Controls. After grabbing an object, stop tapping and wait for Held to change to Throw. Tap Throw to launch. The rest of the right side only turns the camera. At the top left, tap Collect or hold Drop. Disable the lock to restore your layout’s original actions."));
++            paragraph(UiLang.t("工作台装备列表和节点树右下方可点 Y 重置。费用和确认以游戏提示为准。",
++                "At a workbench, tap Y Reset above the lower-right action on the equipment list or node tree. Check the in-game prompt for costs and confirmation."));
+             title(UiLang.t("地面状态","Ground state"));
+             guideDiagram(dv,0,UiLang.t("左半屏轻推慢走，推远疾跑。右半屏滑动转视角，点空白处进入瞄准。后退和侧移不会主动收枪。", "Push on the left for walking and sprinting. Swipe on the right to look, and tap empty space to aim. Backward and side movement do not lower the weapon."));
+             title(UiLang.t("RIG 与换枪","RIG and weapons"));
+@@ -368,9 +389,22 @@
+                 if(mode==SomProfiles.LATTER_BRILLIANT)
+                     paragraph(UiLang.t("左上角在靠近目标时显示交互或按住交互，平时上滑近战、下滑踩踏。无重力时仍可用触控起飞和降落。",
+                         "The upper-left control offers Interact or Hold Interact near targets. Otherwise swipe up for melee or down to stomp. Zero-G take-off and landing use touch controls."));
+-                field(findField("sensitivity"));field(findField("aimSensitivity"));field(findField("opacity"));
+-                paragraph(UiLang.t("使用手柄时自动隐藏触控，断开后恢复。无重力时沿用视角灵敏度。",
+-                    "Touch controls hide when a controller takes over and return on disconnect. Zero-G uses look sensitivity."));
++                if(SomProfiles.supports(mode)){
++                    field(findField("kinesisLock"));
++                    title(UiLang.t("滑动转向","Swipe controls"));
++                    field(findField("directLook"));
++                    field(findField("sensitivity"));
++                    field(findField("aimSensitivity"));
++                    field(findField("kinesisSensitivity"));
++                    field(findField("flightSensitivity"));
++                    title(UiLang.t("体感微调","Motion controls"));
++                    field(findField("gyroMode"));
++                    field(findField("gyroSpeed"));
++                    title(UiLang.t("触控显示","Touch overlay"));
++                }else field(findField("sensitivity"));
++                field(findField("opacity"));
++                paragraph(UiLang.t("使用手柄时自动隐藏触控，断开后恢复。",
++                    "Touch controls hide when a controller takes over and return on disconnect."));
+             }
+             title(UiLang.t("小巧思方案","Compact schemes"));
+             line(body,button(UiLang.t("SomJs 小巧思  ·  编辑按键  ›","SomJs Compact  ·  Edit controls  ›"),()->app.startActivity(
+--- a/src/MainActivity.java
++++ b/src/MainActivity.java
+@@ -146,7 +146,20 @@
+                 postResult(aot.passed==aot.total?UiLang.t("启动自检通过   ·   ","Startup check passed   ·   ")+aot.passed+"/"+aot.total:aot.text);
+             }
+         });
++        if(settings.aaNoticePending()){
++            AlertDialog notice=new AlertDialog.Builder(this)
++                .setTitle(UiLang.t("已切换到 SMAA 1×","Switched to SMAA 1×"))
++                .setMessage(UiLang.t("部分设备使用 FXAA 时会出现拉丝、竖纹等画面异常。已将抗锯齿切换到新的默认选项 SMAA 1×。如需改回，可在设置中选择「抗锯齿」。","FXAA can cause streaks or vertical lines on some devices. Anti-aliasing has been switched to the new default, SMAA 1×. You can change it back under Anti-aliasing in Settings."))
++                .setPositiveButton(android.R.string.ok,null).create();
++            notice.setOnShowListener(d -> settings.aaNoticeShown());
++            notice.setOnDismissListener(d -> scheduleUpdateCheck());
++            notice.show();
++        }else scheduleUpdateCheck();
++    }
++
++    private void scheduleUpdateCheck(){
+         new android.os.Handler(getMainLooper()).postDelayed(() -> {
++            if(isFinishing()||isDestroyed())return;
+             try {
+                 String current=getPackageManager().getPackageInfo(getPackageName(),0).versionName;
+                 LauncherGitHub.automatic(this,current);
+--- a/src/SomEditor.java
++++ b/src/SomEditor.java
+@@ -175,7 +175,7 @@
+             });
+         }
+         void heldChoice(){
+-            list(t("持物时轻点右侧空白处","Tap empty space on the right while holding"),new String[]{
++            list(t("关闭持物锁定时，轻点右侧空白处","Right-side tap with Kinesis lock off"),new String[]{
+                 (!q.project?"✓  ":"")+t("尝试收取","Try to collect"),(q.project?"✓  ":"")+t("投射物体","Throw object")},i->{
+                 q.project=i==1;invalidate();
+             });
+--- a/src/SomPad.java
++++ b/src/SomPad.java
+@@ -25,7 +25,7 @@
+     private static final int[] COMMAND={4,1,2,8,B,A,LB,RB,BACK,X,Y};
+     private static final class Contact {
+         int kind,slot=-1,bit,sector=-1,context,top,epoch,version,catalog,holdSource;
+-        boolean outer,edge,firing;
++        boolean outer,edge,firing,cameraOnly;
+         float sx,sy,x,y;
+         long down;
+         boolean drag,armed,held,expanded,noSnapshot;
+@@ -63,6 +63,163 @@
+         setContentDescription(q.title());
+         Log.i("SomJs","profile="+q.id()+" edge="+q.edge+" ads="+q.aimSpeed+"% hold="+q.holdMs+" nav="+q.navAlways);
+     }
++    // B91. In protected mode a contact belongs to the state seen on DOWN.
++    // A press that acquires a link can never also expend the link.
++    private static final int THROW91=35,TAKE91=36,LOWER91=37;
++    private static final int QUIET91=350;
++    private int flightPercent,carryPercent,heldLink;
++    private boolean protectCarry;
++    private long nextThrow,carryBusy,linkLostAt,collectUntil;
++    private int flightLogged;
++    private final int[] liveCarry=new int[220];
++    void setContextLook(int floating,int linked,boolean protect){
++        flightPercent=floating;carryPercent=linked;protectCarry=protect;
++        Log.i("SomJs","[look91] flightSensitivity="+floating+" kinesisSensitivity="+linked+" lock="+protect);
++    }
++    private float contextGain(){
++        if(s[3]!=0)return sensitivityCurve(carryPercent>0?carryPercent:q.aimSpeed);
++        if(zeroMode&&flightPercent>0)return sensitivityCurve(flightPercent);
++        return aim?sensitivityCurve(q.aimSpeed):gain;
++    }
++    private boolean carryLocked(){return protectCarry&&heldLink!=0;}
++    private static int linkOf(int[] snapshot){
++        if(snapshot[0]==0||(snapshot[1]&0x40200000)!=0||snapshot[4]!=0)return 0;
++        return snapshot[3];
++    }
++    private void updateCarry(long t){
++        int next=protectCarry&&screen==0&&!legacy()&&!keepingGameplay?linkOf(s):0;
++        boolean lost=heldLink!=0&&next==0;
++        // A momentarily stale native "held" sample must not turn a
++        // protected tap into fire. Keep the lock, but accept no actions.
++        if(lost&&screen==0&&!legacy()&&!keepingGameplay&&s[2]!=0&&aim){
++            if(linkLostAt==0){
++                linkLostAt=t;
++                for(int i=0;i<fingers.size();i++)fingers.valueAt(i).armed=false;
++            }
++            if(t-linkLostAt<170)return;
++        }
++        if(next!=0&&linkLostAt!=0)nextThrow=t+QUIET91;
++        linkLostAt=0;
++        if(next==heldLink)return;
++        if(lost&&t<=collectUntil&&q.kinesisDisarm)disarm();
++        collectUntil=0;
++        heldLink=next;
++        // Neither a rapid sequence of F presses nor a queued automatic fire
++        // is allowed to cross the instant of acquisition or release.
++        nextThrow=t+QUIET91;carryBusy=0;
++        pending=melee=0;expanded=false;waitUI=0;
++        cancelPath();releaseHoldInteractions();releaseKeys();
++        java.util.Arrays.fill(pulses,0);
++        for(int i=0;i<fingers.size();i++){
++            Contact f=fingers.valueAt(i);
++            if(f.kind==WALK)continue;
++            f.bit=0;f.armed=f.firing=false;
++            if(f.kind==LOOK)f.cameraOnly=true;
++            else f.kind=NONE;
++        }
++        invalidate();
++    }
++    // Protect the interval between native input updates and the 32-ms poll.
++    private boolean carryChanged(){
++        if(!protectCarry||screen!=0||keepingGameplay)return false;
++        game.nativeSom(liveCarry);
++        return linkOf(liveCarry)!=heldLink;
++    }
++    private float carryX(int kind){
++        if(kind!=THROW91)return q.l+q.u*(kind==TAKE91?1.02f:3.20f);
++        return SomLayout.clip(q.x[TK],q.l+.81f*q.u,q.r-.81f*q.u);
++    }
++    private float carryY(int kind){
++        if(kind!=THROW91)return q.t+.68f*q.u;
++        float top=q.t+.61f*q.u;
++        if(carryX(kind)<q.l+5.25f*q.u)top=q.t+1.96f*q.u;
++        return SomLayout.clip(q.y[TK],top,q.b-.61f*q.u);
++    }
++    private float carryWidth(int kind){return kind==THROW91?1.52f:kind==TAKE91?1.77f:2.28f;}
++    private boolean hitsCarry(int kind,float x,float y){
++        return near(x,y,carryX(kind),carryY(kind),carryWidth(kind)*.5f,kind==THROW91?.56f:.48f);
++    }
++    private void paintCarry(Canvas c){
++        long t=now();
++        for(int k=THROW91;k<=LOWER91;k++){
++            boolean wait=k==THROW91&&t<nextThrow;
++            String text=k==THROW91?(wait?txt("已吸住","Held"):txt("念力投掷","Throw")):
++                    k==TAKE91?txt("收取","Collect"):txt("长按放下","Hold to drop");
++            art.key(c,carryX(k),carryY(k),q.u*carryWidth(k),q.u*(k==THROW91?1.12f:.96f),
++                    .30f*q.u,text,false,owner(k)!=null,wait||t<carryBusy);
++        }
++    }
++    private Contact carryDown(float x,float y){
++        long t=now();
++        for(int k=THROW91;k<=LOWER91;k++)if(hitsCarry(k,x,y)){
++            Contact f=new Contact(k,x,y);
++            f.context=heldLink;
++            f.armed=t>=carryBusy;
++            for(int n=THROW91;n<=LOWER91;n++)if(owner(n)!=null)f.armed=false;
++            if(k==THROW91){
++                f.armed&=t>=nextThrow;
++                nextThrow=t+QUIET91;
++            }
++            return f;
++        }
++        return motionOnly(x,y);
++    }
++    private Contact motionOnly(float x,float y){
++        Contact f=new Contact(x<q.w/2?WALK:LOOK,x,y);
++        f.cameraOnly=true;
++        return f;
++    }
++    private void finishCarry(Contact f,long held){
++        int k=f.kind;
++        long t=now();
++        if(k==THROW91)nextThrow=t+QUIET91;
++        if(!carryLocked()||linkLostAt!=0||!f.armed||f.context!=heldLink||t<carryBusy||f.drag||
++                !hitsCarry(k,f.x,f.y)||!running||legacy()||!hasWindowFocus())return;
++        game.nativeSom(liveCarry);
++        if(linkOf(liveCarry)!=heldLink||!aim||liveCarry[2]==0)return;
++        if(k==LOWER91){
++            if(held<480)return;
++            collectUntil=0;disarm();
++        }else{
++            if(held>=325)return;
++            if(k==THROW91){collectUntil=0;pulse(RT,106);}
++            else if(k==TAKE91){pulse(A,106);collectUntil=t+600;}
++        }
++        carryBusy=t+QUIET91;nextThrow=carryBusy;
++        buzz(false);
++    }
++
++
++    private int lookStyle, gyroMode, cameraPath;
++    private boolean invertLookX, invertLookY;
++    void setDirectLook(int style, int gyro, boolean invertX, boolean invertY) {
++        lookStyle = style;
++        gyroMode = gyro;
++        invertLookX = invertX;
++        invertLookY = invertY;
++    }
++    private boolean canDirectLook() {
++        return running && screen == 0 && !legacy() && !expanded && !keepingGameplay &&
++                (touchContext & SHOW_MENU) == 0 && !savePageOpen() &&
++                s[0] != 0 && (s[1] & 0x40000000) == 0 && aim == (s[2] != 0) &&
++                // Carry the confirmed aiming path through Kinesis. An orphaned
++                // link while LOWERING is still a transition, not a chase camera.
++                (s[3] == 0 || aim);
++    }
++    private void updateLook() {
++        if (lookStyle==0 && gyroMode==0) return;
++        int next=canDirectLook()?(zeroMode?(aim?4:3):(aim?2:1)):0;
++        if (cameraPath!=next) {
++            if (cameraPath!=0) game.nativeOverlayClearLook();
++            cameraPath=next;
++        }
++        if (gyroMode!=0) game.setGyroPath(gyroMode==2 || aim ? next : 0);
++    }
++    private void stopLook() {
++        if (gyroMode!=0) game.setGyroPath(0);
++        if (lookStyle!=0 || gyroMode!=0) game.nativeOverlayClearLook();
++        cameraPath=0;
++    }
+     void setDiagnosticOverlay(boolean enabled){diagnosticOverlay=enabled;invalidate();}
+     static long now(){return SystemClock.uptimeMillis();}
+     @Override void configure(int mode,int sensitivity,int opacity){
+@@ -83,9 +240,10 @@
+     void setLauncherSensitivities(int normal,int aim){
+         gain=sensitivityCurve(normal);
+         for(int v:SPEEDS)if(v==aim){aimPercent=v;q.aimSpeed=v;break;}
+-        Log.i("SomJs","sens normal="+normal+" aim="+aimPercent+" zero=normal");
++        Log.i("SomJs","sens normal="+normal+" aim="+aimPercent+"%");
+     }
+     @Override protected void onSizeChanged(int w,int h,int ow,int oh){
++        if ((lookStyle!=0 || gyroMode!=0) && running && (w != ow || h != oh)) neutral();
+         super.onSizeChanged(w,h,ow,oh);layoutHud();
+     }
+     @Override public WindowInsets onApplyWindowInsets(WindowInsets i){
+@@ -115,9 +273,11 @@
+     }
+     private boolean legacy(){return !active||manual;}
+     private void neutral(){
++        stopLook();
+         releaseHoldInteractions();
+         panel.clear();direct.reset(game);nearToken=0;flashKind=-1;flashKey=-1;feedbackEnd=flashEnd=rightUntil=0;
+         station.stop();grid.stop();meter.clear(q);fingers.clear();stick.clear();expanded=aim=false;route=-1;pending=melee=0;waitUI=0;
++        heldLink=0;nextThrow=carryBusy=linkLostAt=collectUntil=0;
+         zeroMode=false;zeroRx=zeroRy=0;zeroAxisUntil=zeroActionUntil=0;
+         java.util.Arrays.fill(pulses,0);
+         releaseKeys();
+@@ -267,6 +427,7 @@
+     private boolean charged(){return s[27]>0&&s[26]>0;}
+     private void cast(int action){
+         cancelPath();
++        if(carryLocked())return;
+         if(action==TK&&s[3]!=0){disarm();send();return;}
+         if(action==CHARGE&&!ready())return;
+         pendingUntil=now()+1550;
+@@ -337,6 +498,12 @@
+         setOpeningMinimal(!on&&!manual);
+         if(on!=active||pane!=screen)transition(on,pane,manual);
+         if(!keepingGameplay)setZeroMode(on&&pane==0&&s[5]!=0);
++        updateCarry(t);
++        if(carryLocked()&&(nextThrow!=0&&t>=nextThrow||carryBusy!=0&&t>=carryBusy)){
++            if(t>=nextThrow)nextThrow=0;
++            if(t>=carryBusy)carryBusy=0;
++            invalidate();
++        }
+         if(!legacy()){
+             if(screen!=0&&!keepingGameplay)panelChanged(t);
+             if(prevAim!=s[2]||prevLink!=s[3]||prevSlot!=s[16]||prevEnergy!=s[26]||prevUse!=s[7]||sum!=s[9]+s[11]+s[13]+s[15])invalidate();
+@@ -383,13 +550,13 @@
+             }
+             if(screen==0){
+                 if(aim&&!expanded&&s[2]!=0&&t-aimStart>210)meter.track(game,q,this,t);
+-                if(aim&&s[2]==0&&t-aimStart>1250&&pending==0)disarm();
++                if(!carryLocked()&&aim&&s[2]==0&&t-aimStart>1250&&pending==0)disarm();
+                 if(nearToken!=s[21]||prevUseMode!=s[22]){nearToken=s[21];invalidate();}
+                 nextAction(t);
+                 for(int i=0;i<fingers.size();i++){
+                     Contact f=fingers.valueAt(i);
+                     if(f.firing&&f.armed&&aim&&s[2]!=0&&f.bit==0)f.bit=RT;
+-                    if(!q.dv&&f.kind==LOOK&&(f.context==0||q.project)&&f.context==s[3]&&!f.expanded&&!f.edge&&aim&&s[2]!=0&&f.armed&&!f.drag&&t-f.down>=q.holdMs&&!f.held){f.bit=RT;f.held=true;}
++                    if(!f.cameraOnly&&!q.dv&&f.kind==LOOK&&(f.context==0||q.project)&&f.context==s[3]&&!f.expanded&&!f.edge&&aim&&s[2]!=0&&f.armed&&!f.drag&&t-f.down>=q.holdMs&&!f.held){f.bit=RT;f.held=true;}
+                     if(f.kind==WORLD&&!f.drag&&!f.held&&!f.noSnapshot&&f.holdSource==0&&
+                             t-f.down>=WORLD_HOLD_MS&&f.context==s[21]&&worldHit(f.x,f.y)&&!holdInteractionActive()){
+                         startHoldInteraction(f,HOLD_WORLD);buzz(true);
+@@ -400,6 +567,7 @@
+             }
+             send();
+         }
++        updateLook();
+         if(running)postDelayed(tick,legacy()?72:direct.moving()?12:32);
+     }
+ 
+@@ -638,6 +806,7 @@
+             }
+             return;
+         }
++        if(carryLocked()){paintCarry(c);return;}
+         Contact rig=owner(RIG),nav=owner(NAV);
+         if(rig!=null&&rig.drag){fan(c,rig);return;}
+         if(nav!=null&&nav.drag){fan(c,nav);return;}
+@@ -758,6 +927,8 @@
+             f.context=s[33];f.top=s[34];f.epoch=s[20];f.catalog=s[40];
+             return f;
+         }
++        if(carryChanged())return motionOnly(x,y);
++        if(carryLocked())return carryDown(x,y);
+         if(route>=0&&near(x,y,q.w/2,q.t+.7f*q.u,1.4f,.53f)){cancelPath();return new Contact(NONE,x,y);}
+         if(zeroMode&&q.recenterButton&&near(x,y,zeroCenterX(),zeroCenterY(),1.05f,.54f))return new Contact(ZC,x,y);
+         if(q.gravityButton&&(expanded||zeroMode)&&near(x,y,zeroButtonX(),zeroButtonY(),1.16f,.54f))return new Contact(ZG,x,y);
+@@ -810,12 +981,20 @@
+             f.x=x;f.y=y;return;
+         }
+         boolean first=!f.drag;
++        // A ground interaction prompt can initially own the right-hand
++        // contact. Once it becomes a drag, keep the first delta from DOWN.
++        // Committed A holds returned above; icon drags retain their slop.
++        boolean sendInitialLook = f.kind == LOOK || f.kind == WORLD || f.kind==THROW91;
+         // Keep taps distinct while removing the large dead band that made a
+         // short flick feel stuck and caused rapid repeated swipes to vanish.
+         // The first accepted event still sends the full displacement from the
+         // original contact point, so no motion is lost at the threshold.
+         float limit=f.kind==LOOK?(aim?.018f:.035f):f.kind==RIG?.24f:f.kind==USE?.20f:.115f;
+         if(d>limit*u)f.drag=true;
++        if(f.kind==THROW91&&f.drag){
++            f.kind=owner(LOOK)==null?LOOK:NONE;
++            f.cameraOnly=true;f.armed=false;
++        }
+         if(f.kind==CROSS){
+             int dir=crossHit(x,y);
+             if(dir>=0&&dir!=f.slot)buzz(false);
+@@ -848,12 +1027,31 @@
+                 // Aim keeps the existing 1.5x relationship at 100%, while
+                 // the high experimental range follows the same soft curve.
+                 float aimFactor=1.5f*sensitivityCurve(q.aimSpeed);
+-                // Zero-G deliberately reuses normal sensitivity.
+-                // Touch screens need more travel per sample than a physical
+-                // stick. Keep the multiplier independent from the launcher
+-                // percentage so the high experimental values remain useful.
+-                float delta=2.0f*gain*(aim?aimFactor:1)/q.h;
+-                if(x!=a||y!=b)game.nativeOverlaySwipe((x-a)*delta,(b-y)*delta);
++                boolean override=s[3]!=0?carryPercent>0:zeroMode&&flightPercent>0;
++                float analog=override?contextGain()*(aim?1.5f:1):gain*(aim?aimFactor:1);
++                float delta=2.0f*analog/Math.max(1f,q.h);
++                if (x != a || y != b) {
++                    boolean sent = false;
++                    if (lookStyle!=0 && canDirectLook() && q.h > 0) {
++                        if (!sendInitialLook) {
++                            sent = true;
++                        } else {
++                            float scale = contextGain() / q.h;
++                            float tx = (x - a) * scale * (invertLookX ? -1 : 1);
++                            float ty = (y - b) * scale * (invertLookY ? -1 : 1);
++                            if(zeroMode){
++                                int route91=game.nativeFlightDrag(tx,ty,aim,lookStyle);
++                                sent=route91!=0;
++                                int flag=1<<(route91+(aim?3:0));
++                                if((flightLogged&flag)==0){
++                                    flightLogged|=flag;
++                                    Log.i("SomJs","[look91] flight route="+route91+" aim="+aim);
++                                }
++                            }else sent = game.nativeOverlayDirectLook(tx,ty,aim,lookStyle);
++                        }
++                    }
++                    if (!sent) game.nativeOverlaySwipe((x-a)*delta,(b-y)*delta);
++                }
+             }
+         }
+         f.x=x;f.y=y;
+@@ -913,13 +1111,17 @@
+     }
+     private void finish(Contact f){
+         int k=f.kind;long held=now()-f.down;
++        if(k>=THROW91&&k<=LOWER91){finishCarry(f,held);return;}
++        if(k==WALK){stick.clear();return;}
++        if(f.cameraOnly||carryLocked()||carryChanged()){
++            releaseHoldInteraction(f);return;
++        }
+         if(f.holdSource!=0){
+             boolean quickTap=f.holdSource==HOLD_RAW&&f.bit==A&&held<86;
+             releaseHoldInteraction(f);
+             if(quickTap)pulse(A,(int)(98-held));
+             return;
+         }
+-        if(k==WALK){stick.clear();return;}
+         if(f.noSnapshot){
+             if(screen==0&&!f.drag&&held<330){
+                 if(k==PAUSE)openPanel(PAUSE);
+@@ -1027,7 +1229,7 @@
+                 if(panel.named()&&f.slot>=6&&f.slot<=8){
+                     panel.choose(f.slot-6,now());break;
+                 }
+-                if(f.slot==5)panel.applied(now());
++                if(f.slot==5||screen==2&&f.slot==10)panel.applied(now());
+                 if(f.slot==8&&screen!=1)pulse(B,108);else pulse(COMMAND[f.slot],108);
+                 break;
+             case GRID:
+@@ -1061,7 +1263,13 @@
+             }
+             return super.onTouchEvent(e);
+         }
+-        if(action==MotionEvent.ACTION_CANCEL){neutral();send();return true;}
++        if(action==MotionEvent.ACTION_CANCEL){
++            if(carryLocked()){
++                fingers.clear();stick.clear();stopLook();java.util.Arrays.fill(pulses,0);
++                nextThrow=now()+QUIET91;invalidate();
++            }else neutral();
++            send();return true;
++        }
+         int id=e.getPointerId(idx);
+         if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){
+             if(action==MotionEvent.ACTION_DOWN)requestUnbufferedDispatch(e);
+@@ -1071,8 +1279,8 @@
+             if(f.kind!=NONE&&f.kind!=OUT&&f.kind!=WALK)cancelPath();
+             if(f.kind==STRIKE||f.kind==KEY||f.kind==USE||f.kind==FIRE||(f.kind==CROSS&&f.slot>=0))buzz(false);
+             if(f.kind==LOOK){
+-                f.armed=aim&&s[2]!=0;
+-                f.edge=aim&&q.onEdge(f.sx);f.context=s[3];
++                f.armed=!f.cameraOnly&&aim&&s[2]!=0;
++                f.edge=!f.cameraOnly&&aim&&q.onEdge(f.sx);f.context=s[3];
+             }
+             if(f.kind==FIRE||(f.kind==STRIKE&&q.dv&&(aim||s[3]!=0))){
+                 f.firing=true; // down sends RT immediately, no gesture timer
+--- a/src/SomPanel.java
++++ b/src/SomPanel.java
+@@ -16,8 +16,12 @@
+     private static final String[] JOURNAL=bag("选择"), EMPTY=bag(null), ITEM=bag("操作"), EQUIPPED=bag("武器");
+     private static final String[] USE=row(UD,"取消","使用",null,null,null), DROP=row(UD,"取消","扔下",null,null,null);
+     private static final String[] EQUIPMENT=row(UD,"取消","选择",null,null,null);
+-    private static final String[] LIST=row(UD,"退出","查看",null,null,null);
+-    private static String[] node(String action){return row(ALL,"返回",action,"上一件","下一件",null);}
++    private static String[] bench(String[] keys){
++        // Only request the game's reset flow. The game owns all costs and confirmation.
++        keys[10]="Y 重置";return keys;
++    }
++    private static final String[] LIST=bench(row(UD,"退出","查看",null,null,null));
++    private static String[] node(String action){return bench(row(ALL,"返回",action,"上一件","下一件",null));}
+     private static final String[] TREE=node("选节点"), SPENT=node("已占用"), LOCKED=node("未接通");
+     private static final String[] POOR=node("缺节点"), READY=node("升级 −1");
+     private static final String[] NOTE=dialog("知道了"), CONFIRM=dialog("确认");
+@@ -108,6 +112,7 @@
+             case "武器":return "Weapon";
+             case "使用":return "Use";
+             case "扔下":return "Drop";
++            case "Y 重置":return "Y Reset";
+             case "查看":return "Inspect";
+             case "上一件":return "Prev item";
+             case "下一件":return "Next item";
+--- a/src/UiLang.java
++++ b/src/UiLang.java
+@@ -62,6 +62,14 @@
+             case "rumbleMode": return "Output";
+             case "rumbleStrength": return "Strength";
+             case "sensitivity": return "Look sensitivity"; case "aimSensitivity": return "Aim sensitivity";
++            case "kinesisLock": return "Kinesis lock";
++            case "flightSensitivity": return "Zero-G flight sensitivity";
++            case "kinesisSensitivity": return "Kinesis sensitivity";
++            case "directLook": return "Swipe response";
++            case "gyroMode": return "Gyroscope";
++            case "gyroSpeed": return "Gyro sensitivity";
++            case "bufferCompat": return "Buffer compatibility";
++            case "stripeProbe": return "Graphics diagnostics";
+             case "opacity": return "Touch opacity";
+             case "invertX": return "Invert horizontal look"; case "invertY": return "Invert vertical look";
+             case "assist": return "Aim assist"; case "history": return "Stick input history fix";
+@@ -73,8 +81,16 @@
+     static String note(String id, String zh) {
+         if (!english()) return zh;
+         switch(id) {
++            case "kinesisLock": return "After a grab, stop tapping. Only Throw launches the object. The rest of the right side turns the camera. Tap Collect or hold Drop at the top left. Shared by all three touch layouts.";
++            case "kinesisSensitivity": return "Overrides swipe speed only while holding an object, including in flight.";
++            case "flightSensitivity": return "Follows look or aim speed while flying. Try 150% if turning feels slow.";
++            case "directLook": return "Standard and Boosted use swipe distance on the ground and in flight. Boosted turns about 33% farther. Original keeps stick response.";
++            case "gyroMode": return "Works on the ground and in flight. Pauses in menus, when focus is lost or when a controller takes over.";
++            case "gyroSpeed": return "Independent of swipe sensitivity. At 100%, a 10° rotation requests a 10° turn.";
++            case "bufferCompat": return "Test for stretched geometry or stripes. Uses ordered buffer updates. May lower frame rate. Save and restart the game.";
++            case "stripeProbe": return "Samples the game frame and display output for up to 15 minutes. Logs statistics only. May lower frame rate. Leave off for the first comparison.";
+             case "af": return "Sharpen angled surfaces, up to the device limit.";
+-            case "sensitivity": return "Look speed for touch controls and zero-G. Above 300%, increases are more gradual.";
++            case "sensitivity": return "Controls right-side swipes. Increases are more gradual above 300%.";
+             case "rumbleEnabled": return "Follows in-game events. Touch feedback is independent.";
+             case "rumbleMode": return "Auto uses the active controller first, then the device if no controller motor is available.";
+             case "rumbleStrength": return "Fixed-speed motors vary pulse length to approximate strength.";
+@@ -83,10 +99,10 @@
+             case "fps": return "90 and 120 FPS are experimental. Display mode, heat and system scheduling can reduce the actual rate.";
+             case "autoRefresh": return "Requests a matching display mode for the selected frame-rate cap.";
+             case "vsync": return "Keeps presentation synchronized with EGL. Turn it off only for experiments.";
+-            case "fxaa": return "FXAA, SMAA 1x or off. Higher supersampling can improve edges but costs memory and GPU time.";
++            case "fxaa": return "SMAA 1× is the default. FXAA can cause streaks or vertical lines on some devices. Save and restart the game after changing this setting.";
+             case "supersample": return "Renders above the output resolution, then resolves down. 2x is the sharpest and most expensive option.";
+             case "sharpen": return "Adds a post-process edge pass. Too much can make ringing and aliasing more visible.";
+-            case "aimSensitivity": return "Aim uses a steeper curve. 200% is about 3x the previous aimed speed at normal=100. Values above 300% use a softened experimental curve.";
++            case "aimSensitivity": return "With Standard or Boosted swipes, 200% aim speed is close to 100% normal look speed.";
+             case "fontScale": return "Marker Patch subtitle scale. Larger Chinese subtitles can split into additional segments or exceed the safe area.";
+             case "history": return "Enables the joystick input-history compatibility fix.";
+             case "abxy": return "Swaps the ABXY labels and touch hit positions together.";
+@@ -98,6 +114,12 @@
+     static String label(String id, int index, String zh) {
+         if (!english()) return zh;
+         if ("Shadows".equals(id)||"ShaderQuality".equals(id)) return index==0?"Low":"High";
++        if ("directLook".equals(id)) return new String[]{"Original","Standard","Boosted"}[index];
++        if ("gyroMode".equals(id)) return new String[]{"Off","Aiming only","Gameplay"}[index];
++        if ("gyroSpeed".equals(id)) return new String[]{"25%","50%","75%","100%","125%","150%","175%","200%","250%","300%","350%","400%"}[index];
++        if ("flightSensitivity".equals(id))return index==0?"Follow look":zh;
++        if ("kinesisSensitivity".equals(id))return index==0?"Follow aim":zh;
++        if ("kinesisLock".equals(id)||"stripeProbe".equals(id)||"bufferCompat".equals(id)) return new String[]{"Off","On"}[index];
+         if ("rumbleEnabled".equals(id)) return index==0?"Off":"On";
+         if ("rumbleMode".equals(id)) return new String[]{"Auto","Controller only","Device only"}[index];
+         if ("mode".equals(id)) return new String[]{"SomJs Compact","DV Compact","XInput gamepad (no overlay)","Dual stick","Latter_Brilliant compat"}[index];
+@@ -112,12 +134,11 @@
+         if ("resolution".equals(id)) return new String[]{"Native 1:1","Smart 540p","Smart 720p","Smart 900p","Smart 1080p"}[index];
+         if ("fps".equals(id)) return new String[]{"30 FPS","45 FPS","60 FPS","90 FPS (experimental)","120 FPS (experimental)"}[index];
+         if ("autoRefresh".equals(id)||"vsync".equals(id)||"Shadows".equals(id)||"ShaderQuality".equals(id)||"HighLightQuality".equals(id)||"Decals".equals(id)||"Bloom".equals(id)||"Glow".equals(id)||"DoF".equals(id)||"Blur".equals(id)||"ActorMotionBlur".equals(id)||"Distortion".equals(id)||"Flare".equals(id)||"ManipColor".equals(id)||"subtitles".equals(id)||"invertX".equals(id)||"invertY".equals(id)||"assist".equals(id)||"history".equals(id)||"abxy".equals(id)||"skip".equals(id)||"stateOverlay".equals(id)) return index==0?"Off":"On";
+-        if ("fxaa".equals(id)) return new String[]{"Off","FXAA","SMAA 1x"}[index];
++        if ("fxaa".equals(id)) return new String[]{"Off","FXAA","SMAA 1×"}[index];
+         if ("af".equals(id)) return new String[]{"Game default","2x","4x","8x","16x"}[index];
+         if ("supersample".equals(id)) return new String[]{"Off","1.25x","1.5x","2x"}[index];
+         if ("sharpen".equals(id)) return new String[]{"Off","Low","Medium","High"}[index];
+         if ("fontScale".equals(id)) return new String[]{"Original cap","Match resolution · 1x","Match resolution · 1.1x","Match resolution · 1.25x","Match resolution · 1.5x","Match resolution · 1.75x"}[index];
+-        if ("aimSensitivity".equals(id)&&index==10) return "200% · about 3x previous aim";
+         return zh.replace("（实验）"," (experimental)").replace("×","x").replace("游戏默认","Game default");
+     }
+     static String[] labels(String id, String[] zh) { String[] out=new String[zh.length]; for(int i=0;i<zh.length;i++)out[i]=label(id,i,zh[i]); return out; }

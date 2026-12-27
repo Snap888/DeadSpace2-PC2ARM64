@@ -1,40 +1,44 @@
 {
   "format": 1,
   "android": {
-    "version": "0.85.5",
-    "tag": "R0.9.5",
-    "asset": "SomJs-DS2-Android-arm64-0.85.5.apk",
-    "titleZh": "R0.9.5 正式版",
-    "titleEn": "R0.9.5 Official Release",
-    "url": "https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R0.9.5",
+    "version": "0.85.6",
+    "tag": "R0.9.6",
+    "asset": "SomJs-DS2-Android-arm64-0.85.6.apk",
+    "titleZh": "R0.9.6 正式版",
+    "titleEn": "R0.9.6 Official Release",
+    "url": "https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R0.9.6",
     "notesZh": [
-      "修正阴影取样，改善人物耳后、衣袖和膝盖亮边的断层。",
-      "防止同一层橙色光晕被连续画两次，减少问诊室偶发的单帧橙闪。"
+      "触屏转向手感大幅提升，灵敏度调整幅度很大。默认增强，过快可选标准或原版。",
+      "新增陀螺仪、飞行和念力独立调速、念力持物锁定、工作台 Y 重置。修复导入存档后两套服装可能缺失的问题。",
+      "默认改用 SMAA 1×，原 FXAA 用户升级时会切换并提示一次。关闭状态保持不变。",
+      "新增缓冲区兼容模式和花屏诊断，默认关闭。"
     ],
     "notesEn": [
-      "Improved shadow sampling to reduce hard edges around ears, sleeves and knees.",
-      "Prevented a duplicate glow draw that could cause a single orange flash in the interview room."
+      "Touchscreen turning is much more responsive. Sensitivity changed substantially. If Boosted feels too fast, try Standard or Original.",
+      "New gyro, flight and Kinesis speeds, optional Kinesis lock and Y Reset at benches. Restored two missing suit listings in eligible imported saves.",
+      "SMAA 1× is the new default. FXAA users switch automatically with a one-time notice. Off stays off.",
+      "Buffer compatibility and Graphics diagnostics start off."
     ],
-    "notes": "Improved shadow sampling to reduce hard edges around ears, sleeves and knees. Prevented a duplicate glow draw that could cause a single orange flash in the interview room."
+    "notes": "Touchscreen turning is much more responsive. Sensitivity changed substantially. If Boosted feels too fast, try Standard or Original. New gyro, flight and Kinesis speeds, optional Kinesis lock and Y Reset at benches. Restored two missing suit listings in eligible imported saves. SMAA 1× is the new default. FXAA users switch automatically with a one-time notice. Off stays off. Buffer compatibility and Graphics diagnostics start off."
   },
   "ios": {
-    "version": "0.85.5",
-    "tag": "R0.9.5",
-    "asset": "SomJs-DS2-arm64-iOS-0.85.5-R0.9.5-LC.ipa",
-    "titleZh": "R0.9.5 正式版",
-    "titleEn": "R0.9.5 Official Release",
-    "url": "https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R0.9.5",
+    "version": "0.85.6",
+    "tag": "R0.9.6",
+    "asset": "SomJs-DS2-arm64-iOS-0.85.6-R0.9.6-LC.ipa",
+    "titleZh": "R0.9.6 正式版",
+    "titleEn": "R0.9.6 Official Release",
+    "url": "https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R0.9.6",
     "notesZh": [
-      "修正阴影取样，改善人物耳后、衣袖和膝盖亮边的断层。",
-      "防止同一层橙色光晕被连续画两次，减少问诊室偶发的单帧橙闪。",
-      "恢复部分手电和走廊壁灯的光晕，改善透过玻璃看到的亮暗分界。"
+      "触屏转向手感大幅提升，灵敏度调整幅度很大。默认增强，过快可选标准或原版。",
+      "新增陀螺仪、飞行和念力独立调速、念力持物锁定、工作台 Y 重置。修复导入存档后两套服装可能缺失的问题。",
+      "默认改用 SMAA 1×，原 FXAA 用户升级时会切换并提示一次。关闭状态保持不变。"
     ],
     "notesEn": [
-      "Improved shadow sampling to reduce hard edges around ears, sleeves and knees.",
-      "Prevented a duplicate glow draw that could cause a single orange flash in the interview room.",
-      "Restored missing flashlight and corridor glows and reduced abrupt lighting changes behind glass."
+      "Touchscreen turning is much more responsive. Sensitivity changed substantially. If Boosted feels too fast, try Standard or Original.",
+      "New gyro, flight and Kinesis speeds, optional Kinesis lock and Y Reset at benches. Restored two missing suit listings in eligible imported saves.",
+      "SMAA 1× is the new default. FXAA users switch automatically with a one-time notice. Off stays off."
     ],
-    "notes": "Improved shadow sampling to reduce hard edges around ears, sleeves and knees. Prevented a duplicate glow draw that could cause a single orange flash in the interview room. Restored missing flashlight and corridor glows and reduced abrupt lighting changes behind glass."
+    "notes": "Touchscreen turning is much more responsive. Sensitivity changed substantially. If Boosted feels too fast, try Standard or Original. New gyro, flight and Kinesis speeds, optional Kinesis lock and Y Reset at benches. Restored two missing suit listings in eligible imported saves. SMAA 1× is the new default. FXAA users switch automatically with a one-time notice. Off stays off."
   },
   "profiles": [
     {

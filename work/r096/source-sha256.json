@@ -1,0 +1,196 @@
+{
+  "from": "R0.9.5",
+  "to": "R0.9.6",
+  "appVersion": "0.85.6",
+  "androidBuild": 92,
+  "iosBuild": 40,
+  "patches": {
+    "android-launcher.patch": {
+      "sha256": "ba98322fd384696ca991985a1fe96cf0d4d79dd22dfc0d7874d80eca46769ece",
+      "files": {
+        "ds2-settings.json": {
+          "before": "643b73b61ff025969d30b7f3d6de028852d9cad86ef6117b86a3ae45f165a8b3",
+          "after": "0945be08784c073b5c75904681a95871cdf5c42cca5ed90083987ddcdf9bb98c"
+        },
+        "src/Diagnostics.java": {
+          "before": "37ff6505c0a16382b59b30112531f66bdc30a13a00eee0f7530e6d9bcef668a2",
+          "after": "83ff1adda898fad24efc83ea0f6cd80520cc83d1eecbb2b8a90450fccc1a6ba7"
+        },
+        "src/GameActivity.java": {
+          "before": "4596c57007b265d7aed4c0025ed93cb0f75007c98a473c8a76645b367f952759",
+          "after": "9d177e306437b823407c63c51afb691896b29e72625eb8eefee868191feee3c0"
+        },
+        "src/GyroLook.java": {
+          "before": null,
+          "after": "8598ab5199684a3546d433f69406bbca09977123ee4587e88e6280bf9c4dc13c"
+        },
+        "src/LauncherSettings.java": {
+          "before": "f047e5fdd678dd55b9a8898b2ebbcf99bc15ef13e02d3d29166f6ed21e61329b",
+          "after": "61c60159bb3835b0405ee5c5e86ddb8eb595385437bc2fc62730797bf91da664"
+        },
+        "src/MainActivity.java": {
+          "before": "1e0cdfdfb5b726089807d26e02392ad800fdd42930b81b9ef1fc28e43acd00e7",
+          "after": "ac8cf731bfd8b69b3be30fb2ad8372ed06e2707727d385908c0995085bd605c5"
+        },
+        "src/SomEditor.java": {
+          "before": "51e5fd5dab9f8e78a4a90790ad90c8169d23981f1701ae4f5fa59539430777a7",
+          "after": "8948c2e6ca8e3a0aa18189908282e709ad98fb82bcc4bf7357c987f6ffa12911"
+        },
+        "src/SomPad.java": {
+          "before": "cefedac288ae04f29ede05f7636032267e14dbc63941a02f85999eafd9312d09",
+          "after": "c1a904f80db7ae348de02eda1cc27c0f11b206e2eca8e56a2761a4e8007b2d6a"
+        },
+        "src/SomPanel.java": {
+          "before": "08e4eaf3daf4c0ab22992dababdf59b95c1ccc39a2901b2da51a031727f3ac48",
+          "after": "2e2cf13ecce1ec04919bd4b4b0ad1fd8fc2aa016d67a9b93a274560f5479ed27"
+        },
+        "src/UiLang.java": {
+          "before": "49c93578fff1b2253dc4d3c9da09dddfda11cab38f34bbde590c53c56c24cc73",
+          "after": "95d1e278f63e4e4a36d579d1bbd7feb478175552fe03a43cfa0889daaa03a4f0"
+        }
+      }
+    },
+    "android-host.patch": {
+      "sha256": "4732ae2f8c6cb2b0a6da05c08a83e360d2cac1c71099143516e8c416ff3c204a",
+      "files": {
+        "d3d9_gl.c": {
+          "before": "b099e1996c7d7450cd79e6d0035614da1305912e05809229dd254dcf0628cd39",
+          "after": "8d203c4af486457a8d548f016f6b9d36e5dd924ccc7d53d5b7bba3c16f5fd84a",
+          "beforeLF": "9ad4ed2c43c2fb417b3c482b911fc703597ef95c3668734551989706b2928c2d"
+        },
+        "d3d9_resource.c": {
+          "before": "a27558fe92f5807b5844445123ce8864edbd79639664872a2f68db6ea5181f7f",
+          "after": "aa0ab94ca2d082990b1d55f8695ed571c09637fb68b2b4e17b8df0a7b5cab432",
+          "beforeLF": "441513135c812a1dc5ffb682a3a936afe540804947b0330d6111e41673d972cf"
+        },
+        "ds2_stripe_metric.h": {
+          "before": null,
+          "after": "6c74e633c3865966bd01a6381c86cb8665b40002f775c0d8dc7bfb624f3f4404"
+        },
+        "ds2_touch_look.h": {
+          "before": null,
+          "after": "2c1883a380fc0be9e81fd041e2038f1b93029f74c27e3a95fad4251b00946f30"
+        },
+        "input.c": {
+          "before": "b00cda9357ddf3515fe6f487aa0ddebb21291b257afdf40348d067bb8e5bfb50",
+          "after": "6edf45a028cf8791f66e2aa4b99b52f7c75451e6c8736980087e7556f04a91ab"
+        },
+        "scene_tail.inc": {
+          "before": null,
+          "after": "0fe4ca70732d254f5d3360284a8439c272163117d6a30f89d0668eb958020007"
+        },
+        "stripe_probe.inc": {
+          "before": null,
+          "after": "32ef341b208500f37a3b1026983af60ff45f5c08c590f52de9301dcece93e782"
+        }
+      }
+    },
+    "ios-host.patch": {
+      "sha256": "e4213e7649c954143c685aa25f64921cbe2a3f0c6821d5cf221364bec8bb7020",
+      "files": {
+        "ios/DS2CompactPad.m": {
+          "before": "0a660638e318e25129b8e15a0dfbd58a238a6638e12bbaeec607e8214583d7a8",
+          "after": "12d016a97a32dcec863ead5d337ee911d0ac020d9b5ff54e7dff86c52684df7b"
+        },
+        "ios/DS2Preferences.h": {
+          "before": "964955de5ba2be5c5109f8203fef4380cd497e920c35bb6f934a827f857e2891",
+          "after": "7869e582b8cc5b81d950e3da73d4cefe297b3c6be9250c923a7dd72319ef78e2"
+        },
+        "ios/DS2Preferences.m": {
+          "before": "130f26c10782c26259f3b7ef784fdf0756b75c7752595560b8f66992ade78027",
+          "after": "f1ce2166a0b073617e0e4d748612d41742959c3111a56162774129a3d62cb702"
+        },
+        "ios/Info.plist": {
+          "before": "6855d39a75d8fdfd84f89f49fd4d17ba9792b8daa69525e741d473a327e1e9c1",
+          "after": "3de69ca03489ce282ab465050507e85bad4c84e717f5034600e6ba8633bca5a7"
+        },
+        "ios/Notices.txt": {
+          "before": "bd69281a483cb95b8dc39ac7e9d2f0b8ac5cd20185ca37ebcabf4cb840084a15",
+          "after": "aeead0994da9147cb2403f20a2ef5d7c4521a456df8dadc093fc90dcd8035eaf"
+        },
+        "ios/build_ipa.py": {
+          "before": "c3c0506391c782987245ef1827d7a5a2cf6ab848a4b37e1811e19d3a28494825",
+          "after": "c6bf4a284b15899ff43141d98b0e2be47dcf9a427b582e8251568efbd4db02e7"
+        },
+        "ios/ds2-help.en.txt": {
+          "before": "86428b22dfebc35d3b6094675a89d8dca2033e1dd112896d0c537fd2e6bf224b",
+          "after": "4fcbf6709f4427e6d709b12b586b4bcd85a19b6a0ddd77890a0f185064c5df71"
+        },
+        "ios/ds2-help.zh.txt": {
+          "before": "7abb6e40ebd97a25bc27951744f548587d1c1fa18af5437c4c0cb53baf10f5e0",
+          "after": "8e1f6d3614bd7c8f22d9d9cb84dda38dd4165eb2146102d33f700e09e9e737bb"
+        },
+        "ios/ds2-settings.en.json": {
+          "before": "fc629da05cbbec417d420bc36e476dc01428296a079aee9ef90d2839e5b3e2db",
+          "after": "49d08dd907fd2feb349ebf86141800c2c912385ba5bad27d03ee5d8c2dc0b38e"
+        },
+        "ios/ds2-settings.json": {
+          "before": "c29d66cc47c9817fbdece1ec2eaa1b95475decee5cc039d29aa0e1293652e20b",
+          "after": "7c32e8f85ad86ab76eda1c857b198699115339b0d9144611cfbd4a6e4f45edd6"
+        },
+        "ios/host/d3d9_gl.c": {
+          "before": "2e14e96a0edcd59e0dff07cbc320b1b66bfd331404502ab77e275733c66d2fb7",
+          "after": "44742d0ee197c5bcaf33515e0ff45714d36ae8fcbe75d5db4c98121375548e09"
+        },
+        "ios/host/ds2_touch_look.h": {
+          "before": null,
+          "after": "2c1883a380fc0be9e81fd041e2038f1b93029f74c27e3a95fad4251b00946f30"
+        },
+        "ios/host/input.c": {
+          "before": "0ece2909a5a699cc057fe7f17e388beb3cedf272ed11ca2b08bf4c20e8109efa",
+          "after": "e8a6b29cc6d80ebf665b910bb872b37008795504fa1b0f06abf740bbf4c5f16f"
+        },
+        "ios/host/postfx.c": {
+          "before": "11c81d33ef3f363a945ebdf7a25252395b3b052cd5c8fe12e44308039de1cb17",
+          "after": "a981f1e5bb8db41a2d1514311bf06fbbdf5c672084d22875f5884773cbe33752"
+        },
+        "ios/host/r34_profile.inc": {
+          "before": "d76e532aaef17067f312acc3acb803993150213ae07cb01a3641c4d545d769a7",
+          "after": "8078a65289941a19a806aa62a5c6b39520fbb3bd4a23a528abd44690422f8a1e"
+        },
+        "ios/host/r34_schema.h": {
+          "before": "b86f9eae9e80fe53847758c366f8cb6e4c15c0f8d0bf453e68dbec7caa6e1d9f",
+          "after": "f98bd5416cc2ec67ae55da2803d61150d0927e837232bba5b585d153b9bbc084"
+        },
+        "ios/host/r96_smaa.inc": {
+          "before": null,
+          "after": "a8fd2f70aa995304167d89d363df967bb414adddca1b2fad815bf4f995ffbfd7"
+        },
+        "ios/ios_main.m": {
+          "before": "a46e67157195a2b98645497b5731631c9507bda9c997bb2bcff9c5bdb78a1bf2",
+          "after": "b1ec0736c676e23479038774fe19b32de5bb53ff5d0b6ba8ef35549fc790dff0"
+        }
+      }
+    }
+  },
+  "smaaInclude": {
+    "path": "ios/host/r36_smaa.inc",
+    "sha256": "9824ad20580f307beecc1662d0369eaadc6c8214d166d2fb47d6fd7563d8e9ea"
+  },
+  "iosGeneratedInputs": {
+    "generated/deadspace2/functions_0272.c": {
+      "before": "4b8f78982486e0258cc794d54bffbac14f012c561019c1557b6c52bd23e96bfe",
+      "after": "f50a64289099f5e609313670ecf3ec9a80b336bbd9acf67b35ad2be4732f8218"
+    },
+    "generated/deadspace2/functions_0366.c": {
+      "before": "2a72c77457d246ff819425280c7626242aaeec363977eacba81ff2fb09d2f109",
+      "after": "36cb098c7a6e9400688847f87fcae5e1619747e70946e7ffc0b6becb79c4b0ac"
+    },
+    "generated/deadspace2/functions_0369.c": {
+      "before": "720b049d104c2250c080a434b7e99a5c82c1ab8ba5c8cbb8d368b10bd13d0197",
+      "after": "69ddf35a785fc817e87938480ecd8e8bdeb78c264c061f076738618525fc3ad9"
+    },
+    "generated/deadspace2/functions_0441.c": {
+      "before": "ca16afd4af89dcb3de636bd464a1d19f6e1ed4bd323271a35e780866f7288f1b",
+      "after": "1200a8a12637d1e86e70a12b898ab6af3478fb0852ebd4dd59f3d205dfcc0b11"
+    },
+    "generated/deadspace2/functions_0504.c": {
+      "before": "9cd405e4a22f938be0d04690a94c859d0a7a4fade22fe19ee8a18169b9886c28",
+      "after": "da134b5fc2041c85f34b75b8311c7a18f86554822b5020e04e75e3ff5312d04f"
+    },
+    "generated/deadspace2/functions_0505.c": {
+      "before": "b3339dd8560012d8622c6ca08cbef171ed18598b3b88887f4d9f31ce3b55ea3c",
+      "after": "321e0db99625e8aaf4410dfaf8d8fdee734d821da609a6ef90335f2edaf86269"
+    }
+  }
+}

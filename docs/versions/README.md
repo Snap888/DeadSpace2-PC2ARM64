@@ -1,5 +1,11 @@
 # 版本记录
 
+## R0.9.6 正式版
+
+Android 构建 **92** 和 iOS 构建 **40** 同步更新到 **0.85.6**。触屏转向手感大幅提升，灵敏度调整幅度很大。默认增强，过快可选标准或原版。 默认改用 SMAA 1×，原 FXAA 用户升级时会切换并提示一次。关闭状态保持不变。
+
+[双端下载](https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R0.9.6) · [校验值](R0.9.6.json) · [更新说明与日志导出](r0.9.6-release-notes.md) · [中文指南](r0.9.6-guide.zh-Hans.md) · [English guide](r0.9.6-guide.en.md) · [Latter_Brilliant 操作图](../controls/README.md)
+
 ## R0.9.5 正式版
 
 Android 构建 **83** 和 iOS 构建 **38** 同步更新到 **0.85.5**。双端修正阴影采样和重复光晕。iOS 还修正光源可见性和部分设备的场景深度精度。

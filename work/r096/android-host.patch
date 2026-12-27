@@ -1,0 +1,897 @@
+--- a/d3d9_gl.c
++++ b/d3d9_gl.c
+@@ -1468,6 +1468,9 @@
+     ds2_glow_draw = draw_calls;
+     return 0;
+ }
++
++#include "stripe_probe.inc"
++extern void ds2_report_uploads(uint32_t frame);
+ 
+ static int gl_draw(d3d_device *d, uint32_t primitive, uint32_t start_vertex, uint32_t vertex_count,
+     uint32_t prim_count, int indexed, uint32_t base_vertex, uint32_t start_index, uint32_t min_index,
+@@ -1917,6 +1920,7 @@
+             }
+             if (elem_buffer != element) { glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, element); elem_buffer = element; }
+             if (!dst) glBufferData(GL_ELEMENT_ARRAY_BUFFER, index_bytes, up_indices, GL_STREAM_DRAW);
++            if(ds2_stripe_enabled&&!stripe_blocked) tail_draw(d,vs,ps,vertex_count,ps_samplers,primitive,indexed,local_streams,up_stride);
+             glDrawElements(mode, (GLsizei)vertex_count, up_index32 ? GL_UNSIGNED_INT : GL_UNSIGNED_SHORT,
+                            (const void *)(uintptr_t)index_at);
+         } else {
+@@ -1944,6 +1948,7 @@
+             if (elem_buffer != element) { glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, element); elem_buffer = element; }
+             int i32 = sparse_count || ib->format == 102;
+             const void *ptr = (const void *)(uintptr_t)(compact ? compact_at : start_index * (i32 ? 4u : 2u));
++            if(ds2_stripe_enabled&&!stripe_blocked) tail_draw(d,vs,ps,vertex_count,ps_samplers,primitive,indexed,local_streams,up_stride);
+             if (instances)
+                 glDrawElementsInstancedBaseVertex(mode, (GLsizei)vertex_count, i32 ? GL_UNSIGNED_INT : GL_UNSIGNED_SHORT, ptr,
+                     (GLsizei)instances, draw_base);
+@@ -1959,11 +1964,17 @@
+         }
+     } else {
+         GLint draw_start = local_streams ? 0 : (GLint)start_vertex;
+-        if (instances) glDrawArraysInstanced(mode, draw_start, (GLsizei)vertex_count, (GLsizei)instances);
++        if (instances) {
++            if(ds2_stripe_enabled&&!stripe_blocked) tail_draw(d,vs,ps,vertex_count,ps_samplers,primitive,indexed,local_streams,up_stride);
++            glDrawArraysInstanced(mode, draw_start, (GLsizei)vertex_count, (GLsizei)instances);
++        }
+         else if (!(primitive==5 && vertex_count==4 && !start_vertex && !up_vertices &&
+-                   ps_samplers==1 && !vs_samplers && ds2_duplicate_glow(d,vs,ps)))
++                   ps_samplers==1 && !vs_samplers && ds2_duplicate_glow(d,vs,ps))) {
++            if(ds2_stripe_enabled&&!stripe_blocked) tail_draw(d,vs,ps,vertex_count,ps_samplers,primitive,indexed,local_streams,up_stride);
+             glDrawArrays(mode, draw_start, (GLsizei)vertex_count);
+-    }
++        }
++    }
++    if(stripe_armed && tail.pending) tail_commit();
+     if(ps && ps->size==3472 && shader_tag(ps)==0xf1b34f9bu) ++ds2_fxaa_draws;
+     /* GL errors stay set until read: present checks once per frame, a traced
+      * draw at once (a per-draw glGetError is a driver entry ~430 times a frame). */
+@@ -2083,6 +2094,7 @@
+         if (sx2 < vx2) vx2 = sx2;
+         if (sy2 < vy2) vy2 = sy2;
+     }
++    if(ds2_stripe_enabled&&!stripe_blocked&&(mask&GL_COLOR_BUFFER_BIT))tail_clear(d,count);
+     glEnable(GL_SCISSOR_TEST);
+     if (!count || !rects) {
+         if (vx2 > vx && vy2 > vy) {
+@@ -2103,6 +2115,7 @@
+         }
+     }
+     glDisable(GL_SCISSOR_TEST);
++    if(stripe_armed && tail.pending)tail_commit();
+ }
+ 
+ typedef struct { uint32_t count, flags, color, stencil; float z; } clear_args;
+@@ -2186,9 +2199,14 @@
+     glDepthMask(GL_TRUE);
+     glStencilMask(0xFF);
+     GLbitfield mask = depth ? (GL_DEPTH_BUFFER_BIT | (src->fmt->stencil ? GL_STENCIL_BUFFER_BIT : 0)) : GL_COLOR_BUFFER_BIT;
++    if(ds2_stripe_enabled && !stripe_blocked && !depth) tail_blit(dev,src,dst,slot,sr,dr,filter);
+     glBlitFramebuffer((GLint)sr[0], (GLint)sr[1], (GLint)sr[2], (GLint)sr[3], (GLint)dr[0], (GLint)dr[1], (GLint)dr[2], (GLint)dr[3],
+         mask, (!depth && filter >= 2) ? GL_LINEAR : GL_NEAREST);
+     GLenum e = glGetError();
++    if(stripe_armed && !depth && tail.pending){
++        if(e){tail.pending=0;stripe_blocked=1;void_log("[stripe] blit GL error=%04X, stopped",e);}
++        else tail_commit();
++    }
+     if (e) void_log("[gl] StretchRect %ux%u fmt %u -> %ux%u fmt %u error %04X", src->width, src->height, src->format,
+         dst->width, dst->height, dst->format, e);
+     if (RDEV && tracing(RDEV)) {
+@@ -2515,6 +2533,7 @@
+         double dt = (double)(now.tv_sec - fps_start.tv_sec) + (double)(now.tv_nsec - fps_start.tv_nsec) / 1e9;
+         double dcpu = (double)(cpu.tv_sec - cpu_start.tv_sec) + (double)(cpu.tv_nsec - cpu_start.tv_nsec) / 1e9;
+         uint32_t frames = dev->frame - fps_frame;
++        ds2_report_uploads(dev->frame);
+         /* cpu: the game's thread; the render thread's own time follows when it runs apart. */
+         double game_cpu = d3d_rt_threaded() ? (double)(present_game_cpu_ns - game_cpu_start) / 1e9 : dcpu;
+         const d3d_rt_stats_t *rt = &present_game_stats;
+@@ -2596,8 +2615,10 @@
+                 bb->width,bb->height,sw,sh,dw,dh,dx,dy,exact);
+             prev_sw=sw; prev_sh=sh; prev_bw=bb->width; prev_bh=bb->height;
+         }
+-        if(!r36_present(bb,dx,dy,dw,dh))
++        int ds2_post=r36_present(bb,dx,dy,dw,dh);
++        if(!ds2_post)
+             glBlitFramebuffer(0, 0, (GLint)bb->width, (GLint)bb->height, dx, dy + dh, dx + dw, dy, GL_COLOR_BUFFER_BIT, exact?GL_NEAREST:GL_LINEAR);
++        if(ds2_stripe_enabled) stripe_present(dev->frame,read_fbo,bb->width,bb->height,dx,dy,dw,dh,ds2_post);
+         /* Present hands off after the swap and frame state are committed. */
+         struct timespec swap_start, swap_end;
+         clock_gettime(CLOCK_MONOTONIC, &swap_start);
+--- a/d3d9_resource.c
++++ b/d3d9_resource.c
+@@ -1042,6 +1042,8 @@
+ 
+ void d3d_buffer_flush_range(d3d_buffer *b, uint32_t lo, uint32_t hi);
+ 
++#include "ds2_buffer_upload.inc"
++
+ /* Flush every pending byte when no narrower draw extent is available. */
+ void d3d_buffer_flush(d3d_buffer *b)
+ {
+@@ -1060,27 +1062,7 @@
+     } else if (b->dirty_lo == 0 && b->dirty_hi >= b->size) {
+         glBufferData(target, b->size, GPTR(BUF_RT(b)->rt_shadow), (b->usage & D3DUSAGE_DYNAMIC) ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW);
+     } else if (!b->overwrite_pending) {
+-        /* Only D3DLOCK_NOOVERWRITE locks: the game promises not to touch what
+-         * queued draws read, so write without waiting for the GPU. A plain
+-         * glBufferSubData into a buffer in flight makes Mali copy the whole
+-         * buffer or stall (map: CPU-skinned segments appended draw by draw). */
+-        /* Adreno 740 can spend over 100 ms/frame preserving the rest of the
+-           allocation when invalidating many tiny subranges. Keep the map unsynchronized. */
+-        static _Thread_local int invalidate = -1;
+-        if (invalidate < 0) {
+-            const char *renderer = (const char *)glGetString(GL_RENDERER);
+-            invalidate = !renderer || !strstr(renderer, "Adreno");
+-            void_log("[display] NOOVERWRITE invalidate-range=%d", invalidate);
+-        }
+-        GLbitfield flags = GL_MAP_WRITE_BIT | GL_MAP_UNSYNCHRONIZED_BIT;
+-        if (invalidate) flags |= GL_MAP_INVALIDATE_RANGE_BIT;
+-        void *dst = glMapBufferRange(target, b->dirty_lo, length, flags);
+-        if (dst) {
+-            memcpy(dst, src, length);
+-            glUnmapBuffer(target);
+-        } else {
+-            glBufferSubData(target, b->dirty_lo, length, src);
+-        }
++        ds2_nooverwrite_upload(target,b->dirty_lo,length,src,b->index);
+     } else {
+         glBufferSubData(target, b->dirty_lo, length, src);
+     }
+--- /dev/null
++++ b/ds2_stripe_metric.h
+@@ -0,0 +1,53 @@
++#ifndef DS2_STRIPE_METRIC_H
++#define DS2_STRIPE_METRIC_H
++#include <stdint.h>
++/* Two rows from the same target. Scores are invariant under vertical flipping.
++ * hit measures repeated columns. color is a high spatial chroma warning, not a verdict.
++ * No rendering, uploads, or texture replacement depend on these measurements. */
++typedef struct {
++    int hit, gap100, spread100, match100, edge100;
++    int coarse100, color, chroma100, dense100;
++} ds2_band_metric;
++static inline int ds2_luma(const uint8_t *p) { return (77*p[0]+150*p[1]+29*p[2]+128)>>8; }
++static inline int ds2_iabs(int x) { return x<0?-x:x; }
++static inline int ds2_minimum(int a,int b) { return a<b?a:b; }
++static inline ds2_band_metric ds2_measure_bands(const uint8_t *a,const uint8_t *b,int n) {
++    ds2_band_metric m={0};
++    if(!a||!b||n<128||n>4096){m.hit=-1;return m;}
++    const uint8_t *rows[2]={a,b};
++    const int k=n<192?1:n/192;
++    int gap=0,match=0,edge[2]={0},spread[2]={0},coarse[2]={0},chroma=0,dense=0;
++    for(int i=0;i<n;++i){
++        int d=ds2_iabs(ds2_luma(a+i*4)-ds2_luma(b+i*4));
++        gap+=d;match+=d<6;
++    }
++    for(int row=0;row<2;++row){
++        int sum=0,last=0;
++        for(int i=0;i<n;++i){
++            const uint8_t *p=rows[row]+4*i;
++            const int y=ds2_luma(p);
++            sum+=y;if(i)edge[row]+=ds2_iabs(y-last);last=y;
++            if(i>=k){
++                const uint8_t *q=p-4*k;
++                coarse[row]+=ds2_iabs(y-ds2_luma(q));
++                int dg=p[1]-q[1],dr=ds2_iabs(p[0]-q[0]-dg),db=ds2_iabs(p[2]-q[2]-dg);
++                int e=dr>db?dr:db;
++                chroma+=e;dense+=e>24;
++            }
++        }
++        int mean=(sum+n/2)/n;
++        for(int i=0;i<n;++i)spread[row]+=ds2_iabs(ds2_luma(rows[row]+i*4)-mean);
++    }
++    m.gap100=gap*100/n;
++    m.match100=match*100/n;
++    m.spread100=ds2_minimum(spread[0],spread[1])*100/n;
++    m.edge100=ds2_minimum(edge[0],edge[1])*100/(n-1);
++    m.coarse100=ds2_minimum(coarse[0],coarse[1])*100/(n-k);
++    m.chroma100=chroma*100/(2*(n-k));
++    m.dense100=dense*100/(2*(n-k));
++    m.hit=m.gap100<500 && m.match100>=80 && m.spread100>=400 && m.edge100>=12 && m.coarse100>=150;
++    m.color=m.chroma100>=700 && m.dense100>=8;
++    return m;
++}
++#endif
++
+--- /dev/null
++++ b/ds2_touch_look.h
+@@ -0,0 +1,149 @@
++#ifndef DS2_TOUCH_LOOK_H
++#define DS2_TOUCH_LOOK_H
++#include <stdbool.h>
++#include <stdint.h>
++#include <math.h>
++
++enum ds2_look_mode { DS2_LOOK_NONE, DS2_LOOK_CHASE, DS2_LOOK_AIM };
++struct ds2_look_delta { float yaw, pitch; };
++struct ds2_look_queue {
++    enum ds2_look_mode camera, queued;
++    uint64_t camera_ns, oldest_ns;
++    double screen_x, screen_y, gyro_yaw, gyro_pitch;
++};
++
++/* The caller serializes the queue. Times use the host monotonic clock. */
++#define DS2_LOOK_WINDOW_NS UINT64_C(120000000)
++#define DS2_LOOK_RAD_PER_DEG 0.017453292519943295f
++
++static inline bool ds2_look_fresh(uint64_t now, uint64_t then) {
++    return now >= then && now - then <= DS2_LOOK_WINDOW_NS;
++}
++
++static inline void ds2_look_discard(struct ds2_look_queue *q) {
++    q->queued = DS2_LOOK_NONE;
++    q->screen_x = q->screen_y = q->gyro_yaw = q->gyro_pitch = 0;
++}
++
++static inline bool ds2_look_push(struct ds2_look_queue *q, uint64_t now,
++                                enum ds2_look_mode mode, float x, float y) {
++    if (mode == DS2_LOOK_NONE || q->camera != mode || !ds2_look_fresh(now, q->camera_ns))
++        return false;
++    /* Allow an ordinary large flick. Reject invalid coordinate jumps. */
++    if (!isfinite(x) || !isfinite(y) || fabsf(x) > 16.f || fabsf(y) > 16.f)
++        return true;
++    if (q->queued != mode || !ds2_look_fresh(now, q->oldest_ns)) {
++        ds2_look_discard(q);
++        q->oldest_ns = now;
++        q->queued = mode;
++    }
++    q->screen_x += x;
++    q->screen_y += y;
++    return true;
++}
++
++static inline struct ds2_look_delta ds2_look_take(struct ds2_look_queue *q,
++                                                 uint64_t now, enum ds2_look_mode mode) {
++    q->camera = mode;
++    q->camera_ns = now;
++    if (q->queued != mode || !ds2_look_fresh(now, q->oldest_ns)) {
++        ds2_look_discard(q);
++        return (struct ds2_look_delta){0};
++    }
++    const double radians = mode == DS2_LOOK_AIM ? 1.5707963267948966 : 3.1415926535897932;
++    struct ds2_look_delta result = {(float)(-q->screen_x * radians + q->gyro_yaw), (float)(q->screen_y * radians + q->gyro_pitch)};
++    ds2_look_discard(q);
++    return result;
++}
++
++/* Rates are rad/s on the sensor's device axes. Rotation follows the
++ * screen transform (0, 90, 180, 270 degrees counter-clockwise). A right
++ * turn looks along -Z, so positive screen Y produces a positive guest yaw.
++ * Keep angular input separate from the user's finger sensitivity. */
++struct ds2_gyro {
++    enum ds2_look_mode mode;
++    double sensor_time;
++    float yaw_rate, pitch_rate;
++    int rotation;
++};
++static inline float ds2_rate_soft_floor(float v) {
++    float t = (fabsf(v) - .006f) / .014f;
++    if (t <= 0.f) return 0.f;
++    if (t >= 1.f) return v;
++    return v * t * t * (3.f - 2.f * t);
++}
++static inline bool ds2_look_motion(struct ds2_look_queue *q, struct ds2_gyro *g,
++    uint64_t now, enum ds2_look_mode mode, double time, float x, float y,
++    int rotation, float gain_x, float gain_y) {
++    if (!isfinite(time) || !isfinite(x) || !isfinite(y) || time <= 0 ||
++        fabsf(x) > 40.f || fabsf(y) > 40.f || rotation < 0 || rotation > 3 ||
++        !isfinite(gain_x) || !isfinite(gain_y) || fabsf(gain_x) > 4 || fabsf(gain_y) > 4 ||
++        mode == DS2_LOOK_NONE || q->camera != mode || !ds2_look_fresh(now, q->camera_ns)) {
++        *g = (struct ds2_gyro){0};
++        return false;
++    }
++    float yaw = rotation == 1 ? x : rotation == 2 ? -y : rotation == 3 ? -x : y;
++    float pitch = rotation == 1 ? y : rotation == 2 ? x : rotation == 3 ? -y : -x;
++    yaw = ds2_rate_soft_floor(yaw) * gain_x;
++    pitch = ds2_rate_soft_floor(pitch) * gain_y;
++    const double dt = time - g->sensor_time;
++    const bool start = g->mode != mode || g->rotation != rotation;
++    if (!start && dt <= 0) return false;
++    const double dyaw = .5 * (g->yaw_rate + yaw) * dt;
++    const double dpitch = .5 * (g->pitch_rate + pitch) * dt;
++    *g = (struct ds2_gyro){mode, time, yaw, pitch, rotation};
++    if (start || dt > .050001 || (dyaw == 0 && dpitch == 0)) return false;
++    if (!ds2_look_push(q, now, mode, 0.f, 0.f)) return false;
++    q->gyro_yaw += dyaw;
++    q->gyro_pitch += dpitch;
++    return true;
++}
++
++static inline float ds2_look_style_scale(int style) {
++    return style == 2 ? 4.f / 3.f : 1.f;
++}
++
++static inline float ds2_look_limit(float current, float delta, float lower, float upper) {
++    if (!isfinite(current) || !isfinite(lower) || !isfinite(upper) || lower > upper)
++        return delta;
++    return fminf(upper, fmaxf(lower, current + delta)) - current;
++}
++
++static inline void ds2_look_mix_chase(struct ds2_look_delta input, float current_yaw,
++                                    float current_pitch, bool limited_yaw, float yaw_lower,
++                                    float yaw_upper, float yaw_other, float pitch_lower,
++                                    float pitch_upper, float *yaw, float *pitch) {
++    if (input.yaw != 0) {
++        if (limited_yaw) {
++            const float pi = 3.1415926535897932f;
++            const float full_turn = 2 * pi;
++            const float base = current_yaw + (*yaw - yaw_other);
++            const float target = fmodf(base + input.yaw, full_turn);
++            const float wrapped = target < -pi ? target + full_turn : target > pi ? target - full_turn : target;
++            *yaw = ds2_look_limit(current_yaw, wrapped - current_yaw, yaw_lower, yaw_upper) + yaw_other;
++        } else {
++            *yaw += input.yaw;
++        }
++    }
++    if (input.pitch != 0)
++        *pitch = ds2_look_limit(current_pitch, *pitch + input.pitch, pitch_lower, pitch_upper);
++}
++
++/* Platform host provides this function. The return is consumed at one camera update. */
++struct ds2_look_delta void_input_take_touch_look(enum ds2_look_mode mode);
++
++/* b88: the displacement belongs to this invocation, never the next camera.
++ * Keep the guest stick axes intact. Mark look activity BEFORE the game's
++ * recenter decision, add the exact angle once at its regular angular mixer. */
++struct ds2_chase88 {
++    struct ds2_look_delta d;
++    float before, pitch0, add, dp, lo, hi;
++    int early, stick;
++};
++static inline int ds2_has88(struct ds2_chase88 a) {
++    return a.d.yaw!=0 || a.d.pitch!=0;
++}
++void ds2_trace88(struct ds2_chase88 a, int state, float after, float pitch);
++void ds2_aim88(struct ds2_look_delta d);
++#endif
++
+--- a/input.c
++++ b/input.c
+@@ -5,6 +5,7 @@
+ #include "host.h"
+ #include "input.h"
+ #include "ds2_swipe.h"
++#include "ds2_touch_look.h"
+ #include <math.h>
+ #ifdef PORT_ANDROID_APP
+ #include <jni.h>
+@@ -1009,6 +1010,180 @@
+ static uint8_t pad_left_trigger, pad_right_trigger, pad_left_peak, pad_right_peak;
+ static int16_t pad_lx, pad_ly, pad_rx, pad_ry;
+ 
++
++/* One owner per gesture. No simulation of a right stick or of buttons. */
++static struct ds2_look_queue touch_look;
++static struct ds2_gyro motion_look;
++static unsigned mobile_look_pending;
++static unsigned mobile_look_seen;
++static struct ds2_look_queue flight_look;
++static struct ds2_look_queue *last_flight_sensor;
++static struct ds2_gyro flight_sensor;
++static unsigned flight_pending;
++static void ground_look_reset_locked(void) {
++    touch_look = (struct ds2_look_queue){0};
++    motion_look = (struct ds2_gyro){0};
++    mobile_look_pending = 0;
++}
++static void mobile_look_reset_locked(void) {
++    ground_look_reset_locked();
++    flight_look = (struct ds2_look_queue){0};
++    last_flight_sensor = NULL;
++    flight_sensor = (struct ds2_gyro){0};
++    flight_pending = 0;
++}
++static bool touch_look_available_locked(void) {
++    return tpad_active && !pad_present && !tpad_rx && !tpad_ry &&
++           !touch_right_x && !touch_right_y;
++}
++static enum ds2_look_mode mobile_mode(int aim) {
++    return aim ? DS2_LOOK_AIM : DS2_LOOK_CHASE;
++}
++struct ds2_look_delta void_input_take_touch_look(enum ds2_look_mode mode) {
++    pthread_mutex_lock(&input_lock);
++    struct ds2_look_delta d = {0};
++    unsigned announce = 0;
++    if (!touch_look_available_locked()) {
++        mobile_look_reset_locked();
++    } else if (mode == DS2_LOOK_NONE) {
++        /* Inactive chase does not own flight. */
++        ground_look_reset_locked();
++        if (last_flight_sensor == &touch_look) last_flight_sensor = NULL;
++    } else if (mode == mobile_mode(tpad_left)) {
++        d = ds2_look_take(&touch_look, void_monotonic_ns(), mode);
++        if (d.yaw || d.pitch) {
++            unsigned bits = mode == DS2_LOOK_AIM ? mobile_look_pending << 2 : mobile_look_pending;
++            announce = bits & ~mobile_look_seen;
++            mobile_look_seen |= bits;
++        }
++        mobile_look_pending = 0;
++    }
++    pthread_mutex_unlock(&input_lock);
++    if (announce)
++        void_log("[look] camera=%s firstTouch=%d firstGyro=%d",
++                 mode == DS2_LOOK_AIM ? "aim" : "chase", !!(announce & 5), !!(announce & 10));
++    return d;
++}
++int ds2_mobile_drag(float x, float y, int aim, int style) {
++    enum ds2_look_mode mode = mobile_mode(aim);
++    const float k = ds2_look_style_scale(style);
++    pthread_mutex_lock(&input_lock);
++    bool ok = (style==1 || style==2) && touch_look_available_locked() && mode == mobile_mode(tpad_left) &&
++              ds2_look_push(&touch_look, void_monotonic_ns(), mode, x*k, y*k);
++    if (ok) mobile_look_pending |= 1;
++    else if (!touch_look_available_locked()) mobile_look_reset_locked();
++    pthread_mutex_unlock(&input_lock);
++    return ok;
++}
++void ds2_mobile_gyro(double t, float x, float y, int rotation, int aim, float gx, float gy) {
++    enum ds2_look_mode mode = mobile_mode(aim);
++    pthread_mutex_lock(&input_lock);
++    if (!touch_look_available_locked()) mobile_look_reset_locked();
++    else if (mode != mobile_mode(tpad_left)) motion_look = (struct ds2_gyro){0};
++    else if (ds2_look_motion(&touch_look, &motion_look, void_monotonic_ns(), mode,
++                              t, x, y, rotation, gx, gy)) mobile_look_pending |= 2;
++    pthread_mutex_unlock(&input_lock);
++}
++void ds2_mobile_clear(void) {
++    pthread_mutex_lock(&input_lock);
++    mobile_look_reset_locked();
++    pthread_mutex_unlock(&input_lock);
++}
++
++/* B91, Android only. Never deliver a sample to two camera integrators.
++ * The zero-G camera uses a distinct stick accumulator. The UI reports
++ * floating but a scripted view may still run the usual aim camera.
++ * Prefer an actual, recent zero-G tick, otherwise an actual matching
++ * normal tick, otherwise return false and let Java issue one stick swipe.
++ * A control change or pad takeover invalidates both queues. */
++static struct ds2_look_queue *flight_consumer_locked(enum ds2_look_mode mode, uint64_t now) {
++    if (flight_look.camera == mode && ds2_look_fresh(now, flight_look.camera_ns))
++        return &flight_look;
++    if (touch_look.camera == mode && ds2_look_fresh(now, touch_look.camera_ns))
++        return &touch_look;
++    return NULL;
++}
++struct ds2_look_delta ds2_take_flight91(void) {
++    struct ds2_look_delta d = {0};
++    unsigned pending = 0;
++    pthread_mutex_lock(&input_lock);
++    int aimed = !!tpad_left;
++    if (touch_look_available_locked()) {
++        d = ds2_look_take(&flight_look, void_monotonic_ns(), mobile_mode(aimed));
++        if (d.yaw || d.pitch) pending = flight_pending;
++        flight_pending = 0;
++    } else mobile_look_reset_locked();
++    pthread_mutex_unlock(&input_lock);
++    /* Bounded proof of actual consumption, not just Java dispatch. */
++    if (pending) {
++        static _Thread_local unsigned samples[2];
++        if (samples[aimed] < 8)
++            void_log("[look91] flight sample=%u aim=%d input=%u yaw=%.5f pitch=%.5f",
++                     ++samples[aimed], aimed, pending, d.yaw, d.pitch);
++    }
++    return d;
++}
++static int flight_drag91(float x, float y, int aim, int style) {
++    enum ds2_look_mode mode = mobile_mode(aim);
++    const float k = ds2_look_style_scale(style);
++    int path = 0;
++    pthread_mutex_lock(&input_lock);
++    if (!touch_look_available_locked()) mobile_look_reset_locked();
++    else if ((style==1 || style==2) && mode == mobile_mode(tpad_left)) {
++        const uint64_t now = void_monotonic_ns();
++        struct ds2_look_queue *q = flight_consumer_locked(mode, now);
++        if (q && ds2_look_push(q,now,mode,x*k,y*k)) {
++            if (q == &flight_look) { flight_pending |= 1; path = 1; }
++            else { mobile_look_pending |= 1; path = 2; }
++        }
++    }
++    pthread_mutex_unlock(&input_lock);
++    /* Java's logcat is not part of the exported ds2.log. Log a path
++     * change at most once per route and aim state on the input thread. */
++    static _Thread_local unsigned routes;
++    unsigned flag=1u << (path + (aim ? 3 : 0));
++    if ((routes & flag) == 0) {
++        routes |= flag;
++        void_log("[look91] route=%s aim=%d style=%d",
++                path==1?"flight":path==2?"normal":"stick",!!aim,style);
++    }
++    return path;
++}
++static void flight_gyro91(double t,float x,float y,int rotation,int aim,float gx,float gy) {
++    const enum ds2_look_mode mode = mobile_mode(aim);
++    pthread_mutex_lock(&input_lock);
++    if (!touch_look_available_locked()) mobile_look_reset_locked();
++    else {
++        const uint64_t now = void_monotonic_ns();
++        struct ds2_look_queue *q = mode==mobile_mode(tpad_left) ? flight_consumer_locked(mode,now) : NULL;
++        if (q != last_flight_sensor) {
++            flight_sensor = (struct ds2_gyro){0};
++            last_flight_sensor = q;
++        }
++        if (q && ds2_look_motion(q, &flight_sensor, now, mode, t,x,y,rotation,gx,gy)) {
++            if (q == &flight_look) flight_pending |= 2;
++            else mobile_look_pending |= 2;
++        }
++    }
++    pthread_mutex_unlock(&input_lock);
++}
++
++void ds2_trace88(struct ds2_chase88 a,int state,float after,float pitch) {
++    /* The first two dozen deltas and at most one periodic sample per 3 s.
++     * No coordinates, guest pointers or continuous per-frame logging. */
++    static _Thread_local unsigned n;
++    static _Thread_local uint64_t last;
++    uint64_t t=void_monotonic_ns();
++    if (++n>24 && (n>1500 || t-last<UINT64_C(3000000000))) return;
++    last=t;
++    void_log("[look88] chase n=%u early=%d axis=%d write=%d yaw=%.5f request=%.5f delta=%.5f after=%.5f pitch=%.5f dy=%.5f dp=%.5f result=%.5f limits=%.3f/%.3f",
++        n,a.early,a.stick,state,a.before,a.d.yaw,a.add,after,a.pitch0,a.d.pitch,a.dp,pitch,a.lo,a.hi);
++}
++void ds2_aim88(struct ds2_look_delta d) {
++    static _Thread_local unsigned n;
++    if (++n<=12) void_log("[look88] aim n=%u dx=%.5f dy=%.5f",n,d.yaw,d.pitch);
++}
++
+ static int pad_set(int present, uint32_t buttons, uint32_t left_trigger, uint32_t right_trigger,
+                    int lx, int ly, int rx, int ry)
+ {
+@@ -1024,6 +1199,7 @@
+         if (left_trigger > pad_left_peak) pad_left_peak = (uint8_t)left_trigger;
+         if (right_trigger > pad_right_peak) pad_right_peak = (uint8_t)right_trigger;
+     }
++    if (present || pad_present) mobile_look_reset_locked();
+     pad_present = present != 0; pad_buttons = (uint16_t)buttons;
+     pad_left_trigger = (uint8_t)left_trigger; pad_right_trigger = (uint8_t)right_trigger;
+     pad_lx = (int16_t)lx; pad_ly = (int16_t)ly; pad_rx = (int16_t)rx; pad_ry = (int16_t)ry;
+@@ -1131,11 +1307,13 @@
+     if (tpad_active && !active) pad_neutral_owed = 1;
+     if (!active) {
+         tpad_swipe=(ds2_swipe){0};
++        mobile_look_reset_locked();
+         if (!pad_present) pad_pressed=0;
+     }
+     /* A tap shorter than a poll still shows once, as with the physical pad. */
+     if (active) pad_pressed |= (uint16_t)(buttons & ~(uint32_t)tpad_buttons);
+     tpad_active = active != 0; tpad_buttons = (uint16_t)buttons;
++    if (!!tpad_left != !!left || rx || ry) mobile_look_reset_locked();
+     tpad_left = (uint8_t)left; tpad_right = (uint8_t)right;
+     tpad_lx = (int16_t)lx; tpad_ly = (int16_t)ly; tpad_rx = (int16_t)rx; tpad_ry = (int16_t)ry;
+     pthread_mutex_unlock(&input_lock);
+@@ -1201,6 +1379,40 @@
+     pthread_mutex_unlock(&input_lock);
+ }
+ 
++
++extern void ds2_stripe_enable(int);
++extern void ds2_configure_uploads(int,int);
++JNIEXPORT void JNICALL PORT_JNI(GameActivity, nativeStripeProbe)(JNIEnv *env, jobject owner, jboolean enabled, jboolean ordered) {
++    (void)env; (void)owner;
++    ds2_stripe_enable(enabled);
++    ds2_configure_uploads(ordered,enabled);
++}
++JNIEXPORT jint JNICALL PORT_JNI(GameActivity, nativeFlightDrag)(
++    JNIEnv *env,jobject owner,jfloat x,jfloat y,jboolean aim,jint style) {
++    (void)env; (void)owner;
++    return flight_drag91(x,y,aim,style);
++}
++JNIEXPORT void JNICALL PORT_JNI(GameActivity, nativeFlightGyro)(
++    JNIEnv *env,jobject owner,jdouble t,jfloat x,jfloat y,jint rotation,
++    jboolean aim,jfloat gx,jfloat gy) {
++    (void)env; (void)owner;
++    flight_gyro91(t,x,y,rotation,aim,gx,gy);
++}
++JNIEXPORT jboolean JNICALL PORT_JNI(GameActivity, nativeOverlayDirectLook)(
++    JNIEnv *env, jobject owner, jfloat x, jfloat y, jboolean aim, jint style) {
++    (void)env; (void)owner;
++    return ds2_mobile_drag(x,y,aim,style) ? JNI_TRUE : JNI_FALSE;
++}
++JNIEXPORT void JNICALL PORT_JNI(GameActivity, nativeOverlayClearLook)(JNIEnv *env, jobject owner) {
++    (void)env; (void)owner;
++    ds2_mobile_clear();
++}
++JNIEXPORT void JNICALL PORT_JNI(GameActivity, nativeOverlayGyro)(
++    JNIEnv *env, jobject owner, jdouble t, jfloat x, jfloat y, jint rotation,
++    jboolean aim, jfloat gx, jfloat gy) {
++    (void)env; (void)owner;
++    ds2_mobile_gyro(t,x,y,rotation,aim,gx,gy);
++}
+ JNIEXPORT void JNICALL PORT_JNI(GameActivity, nativeOverlayPad)(JNIEnv *env, jclass cls,
+     jboolean enabled, jint buttons, jint lt, jint rt, jint lx, jint ly, jint rx, jint ry)
+ {
+--- /dev/null
++++ b/scene_tail.inc
+@@ -0,0 +1,191 @@
++/* Scene diagnostics, OnePlus B89's observed scene -> color copy -> scene ->
++ * color StretchRect -> backbuffer chain. Match the binding, never a GL name.
++ * Detect on present, keep CPU breadcrumbs for that SAME frame, and sample
++ * a bounded number of operations in a distinct, labelled follow-up frame. */
++enum { T_HISTORY=10, T_BUDGET=6, T_MAX_GROUPS=6 };
++typedef struct {
++    char kind;
++    uint32_t vs,ps,dst,s0,s1,s2,s3,sm,alias,blend,mask,n,z,primitive,layout,stride,offset;
++    uint32_t color_src,full,viewport,scissor,fc,pc,vc;
++    uint64_t draw;
++} ds2_tail_op;
++typedef struct {
++    uint32_t frame,valid,anchor,scene,copy,seen,saved; ds2_tail_op history[T_HISTORY];
++    unsigned pending,stages,transfers,sampled,missed,measures;
++    GLuint writefb;
++    int w,h;
++    ds2_tail_op last;
++    ds2_band_metric before;
++    uint32_t before_h;
++} tail_trace;
++static tail_trace tail;
++static unsigned tail_mode,tail_trigger,tail_recoveries,tail_pulses,tail_reports;
++static uint64_t tail_positive;
++static int tail_return_pending;
++static int tail_fmt(unsigned fmt){return fmt==21||fmt==22||fmt==32||fmt==33;}
++static GLuint tail_tex(const d3d_surface *s){return !s?0:s->container?s->container->gl:s->gl;}
++static int tail_ok(const d3d_surface *s){
++    return s && !s->multisample && tail_fmt(s->format) && s->width>=256 && s->height>=96 && s->width<=16384 && s->height<=16384;
++}
++static void tail_start(unsigned f){
++    if(tail.valid && tail.frame==f)return;
++    tail.valid=1;tail.frame=f;tail.anchor=tail.scene=tail.copy=tail.seen=tail.saved=0;
++    tail.pending=tail.stages=tail.transfers=tail.sampled=tail.missed=tail.measures=0;
++}
++static uint32_t tail_digest(ds2_band_metric m,unsigned w){
++    if(m.hit<0)return 0;
++    uint32_t h=2166136261u,n=(w-w/14>4096?4096:w-w/14)&~1u;
++    for(unsigned i=0;i<n*4;i+=4)for(unsigned c=0;c<3;++c){
++        h=(h^stripe_a[i+c])*16777619u; h=(h^stripe_b[i+c])*16777619u;
++    }
++    return h;
++}
++static uint32_t tail_constants(const float v[][4],unsigned *bad){
++    uint32_t h=2166136261u;
++    for(unsigned i=0;i<8;++i)for(unsigned q=0;q<4;++q){
++        uint32_t bits;memcpy(&bits,&v[i][q],4);
++        *bad+=((bits&0x7f800000u)==0x7f800000u);
++        h=(h^bits)*16777619u;
++    }
++    return h;
++}
++static void tail_store(ds2_tail_op v){
++    ++tail.seen;
++    if(tail.saved<T_HISTORY)tail.history[tail.saved++]=v;
++    else tail.history[T_HISTORY-1]=v;
++}
++static void tail_open(ds2_tail_op event,const d3d_surface *dst,GLuint probe_fb,const d3d_surface *read,
++                      unsigned transfer){
++    if(!stripe_armed || stripe_blocked || !tail_ok(dst) || !tail_ok(read) ||
++       !bound_draw_fb||bound_draw_fb==FB_UNKNOWN||!probe_fb||probe_fb==FB_UNKNOWN)return;
++    /* Always keep one complete pair for the last StretchRect. */
++    if(tail.sampled>=T_BUDGET || (!transfer && tail.stages>=T_BUDGET-1) ||
++       (transfer && tail.transfers)) {++tail.missed;return;}
++    if(transfer)++tail.transfers;else ++tail.stages;
++    ++tail.sampled;
++    tail.writefb=bound_draw_fb;tail.last=event;tail.w=(int)dst->width;tail.h=(int)dst->height;
++    tail.before=stripe_sample(probe_fb,0,0,(int)read->width,(int)read->height);
++    tail.before_h=tail_digest(tail.before,read->width);tail.pending=1;
++    ++tail.measures;
++}
++static void tail_commit(void){
++    if(!tail.pending)return;
++    tail.pending=0;
++    ds2_tail_op e=tail.last;
++    ds2_band_metric a=tail.before,b={.hit=-1};
++    if(!stripe_blocked && tail.writefb==bound_draw_fb){
++        b=stripe_sample(tail.writefb,0,0,tail.w,tail.h);++tail.measures;
++    }
++    uint32_t bh=tail_digest(b,(unsigned)tail.w);
++    void_log("[stripe] span=%u stage=%u frame=%u type=%c draw=%llu vs=%08X ps=%08X dst=%u scene=%u copy=%u from=%u n=%u before=%d/%d/%d/%d/%d/%d/%08X after=%d/%d/%d/%d/%d/%d/%08X",
++        tail.sampled,stripe_bursts,tail.frame,e.kind,(unsigned long long)e.draw,e.vs,e.ps,e.dst,tail.scene,tail.copy,e.color_src,e.n,
++        a.hit,a.gap100,a.spread100,a.match100,a.edge100,a.coarse100,tail.before_h,
++        b.hit,b.gap100,b.spread100,b.match100,b.edge100,b.coarse100,bh);
++}
++static void tail_draw(d3d_device *d,const d3d_shader *vs,const d3d_shader *ps,
++        uint32_t count,uint32_t mask,uint32_t primitive,int indexed,int local,uint32_t up_stride){
++    if(!d||!d->backbuffer||!d->rt[0]||!count||stripe_blocked)return;
++    tail_start(d->frame);
++    d3d_surface *to=d->rt[0],*back=d->backbuffer;
++    GLuint dst=tail_tex(to);
++    int full=(to->width==back->width && to->height==back->height);
++    int anchor=0;
++    if(full && to!=back && tail_ok(to) && count<=12 && (mask&1u) && ps &&
++       unit_tex[0] && unit_tex[0]!=FB_UNKNOWN && unit_tex[0]!=dst) {
++        const d3d_texture *t=(const d3d_texture *)d->st.textures[0];
++        if(t && t->width==to->width && t->height==to->height && tail_fmt(t->format)
++                && shader_tag(ps)==0xf06e5b68u){
++            if(!tail.anchor){tail.anchor=1;tail.scene=unit_tex[0];tail.copy=dst;}
++            anchor=1;
++        }
++    }
++    if(!tail.anchor)return;
++    /* Only hash a bounded prefix, plus the blit handled separately. */
++    if(tail.seen>=T_HISTORY-1){++tail.seen;return;}
++    const uint32_t *vp=d->st.viewport;
++    ds2_tail_op e={0};e.kind=anchor?'A':dst==tail.scene?'S':dst==tail.copy?'C':'D';
++    e.draw=draw_calls;e.vs=shader_tag(vs);e.ps=shader_tag(ps);e.dst=dst;e.sm=mask;
++    e.n=count;e.blend=d->st.rs[27];e.mask=d->st.rs[168];e.z=d->st.rs[7];e.primitive=primitive;
++    e.scissor=d->st.rs[174];e.viewport=!vp[0]&&!vp[1]&&vp[2]==to->width&&vp[3]==to->height;
++    e.layout=(unsigned)!!indexed|((unsigned)!!local<<1)|((unsigned)!!up_stride<<2);
++    e.stride=up_stride?up_stride:d->st.stream_stride[0];e.offset=up_stride?0:d->st.stream_offset[0];
++    e.s0=(mask&1u)?unit_tex[0]:0;e.s1=(mask&2u)?unit_tex[1]:0;
++    e.s2=(mask&4u)?unit_tex[2]:0;e.s3=(mask&8u)?unit_tex[3]:0;
++    e.pc=tail_constants(d->st.ps_f,&e.fc);e.vc=tail_constants(d->st.vs_f,&e.fc);
++    for(unsigned i=0;i<16;++i)if(mask&(1u<<i)){
++        const d3d_texture *t=(const d3d_texture *)d->st.textures[i];
++        GLuint img=unit_tex[i];
++        if(!t||!img||img==FB_UNKNOWN)continue;
++        if(img==dst)e.alias|=1u<<i;
++        if(t->width!=back->width||t->height!=back->height||!tail_fmt(t->format))continue;
++        e.full|=1u<<i;
++        if(!e.color_src || img==tail.copy || img==tail.scene)e.color_src=img;
++    }
++    tail_store(e);
++    if(!stripe_armed||!full||(!anchor&&dst!=tail.scene&&dst!=tail.copy&&to!=back))return;
++    if(tail_mode==2)return; /* verify incoming scene without intervening readbacks */
++    tail_open(e,to,bound_draw_fb,to,0);
++    if(tail.pending) {
++        const float (*c)[4]=d->st.ps_f;
++        void_log("[stripe] const stage=%u frame=%u span=%u ps=%08X p0=%g,%g,%g,%g p1=%g,%g,%g,%g p2=%g,%g,%g,%g p3=%g,%g,%g,%g",
++           stripe_bursts,d->frame,tail.sampled,e.ps,
++           c[0][0],c[0][1],c[0][2],c[0][3],c[1][0],c[1][1],c[1][2],c[1][3],
++           c[2][0],c[2][1],c[2][2],c[2][3],c[3][0],c[3][1],c[3][2],c[3][3]);
++    }
++}
++static void tail_clear(d3d_device *d,uint32_t rects){
++    if(!d||!d->rt[0]||!tail.valid||d->frame!=tail.frame||!tail.anchor)return;
++    d3d_surface *t=d->rt[0];GLuint dst=tail_tex(t);
++    if(dst!=tail.scene && dst!=tail.copy)return;
++    ds2_tail_op e={0};e.kind='K';e.draw=draw_calls;e.dst=dst;e.n=rects;
++    tail_store(e);
++    if(tail_mode!=2)tail_open(e,t,bound_draw_fb,t,0);
++}
++static void tail_blit(d3d_device *d,d3d_surface *src,d3d_surface *to,int slot,
++        const uint32_t sr[4],const uint32_t dr[4],uint32_t filter){
++    if(!d||!src||!to||!d->backbuffer||!tail_ok(src)||!tail_ok(to)||slot>0)return;
++    tail_start(d->frame);
++    int final=(to==d->backbuffer);
++    GLuint dst=tail_tex(to);
++    if(!final && (!tail.anchor|| (dst!=tail.scene && dst!=tail.copy)))return;
++    ds2_tail_op e={0};e.kind=final?'X':'B';e.draw=draw_calls;e.dst=dst;e.color_src=e.s0=tail_tex(src);
++    e.n=filter;tail_store(e);
++    if(!stripe_armed||(!final&&tail_mode==2))return;
++    /* Read the already attached source, not the previous frame left in dst. */
++    tail_open(e,to,bound_read_fb,src,final);
++    if(tail.pending)
++        void_log("[stripe] rect stage=%u frame=%u span=%u src=%u,%u,%u,%u dst=%u,%u,%u,%u size=%ux%u/%ux%u",
++          stripe_bursts,d->frame,tail.sampled,sr[0],sr[1],sr[2],sr[3],dr[0],dr[1],dr[2],dr[3],src->width,src->height,to->width,to->height);
++}
++static void tail_report(uint32_t frame,unsigned stage,int verdict) {
++    unsigned same=tail.valid && tail.frame==frame;
++    void_log("[stripe] v4 tail=%u frame=%u trigger=%u mode=%u match=%u hit=%d scene=%u copy=%u seen=%u kept=%u spans=%u transfers=%u measures=%u missed=%u",
++       stage,frame,stage?tail_trigger:frame,stage?tail_mode:0,same,verdict,same?tail.scene:0,same?tail.copy:0,
++       same?tail.seen:0,same?tail.saved:0,same?tail.sampled:0,same?tail.transfers:0,same?tail.measures:0,same?tail.missed:0);
++    if(!same)return;
++    for(unsigned i=0;i<tail.saved;++i){
++        const ds2_tail_op *e=&tail.history[i];
++        void_log("[stripe] op=%u stage=%u frame=%u type=%c draw=%llu vs=%08X ps=%08X dst=%u n=%u from=%u tex=%u,%u,%u,%u slots=%04X full=%04X alias=%04X blend=%u mask=%u z=%u vp=%u sc=%u prim=%u layout=%u stride=%u offset=%u vc=%08X pc=%08X nonfinite=%u",
++            i+1,stage,frame,e->kind,(unsigned long long)e->draw,e->vs,e->ps,e->dst,e->n,e->color_src,e->s0,e->s1,e->s2,e->s3,e->sm,e->full,e->alias,e->blend,e->mask,e->z,e->viewport,e->scissor,e->primitive,e->layout,e->stride,e->offset,e->vc,e->pc,e->fc);
++    }
++}
++static void tail_arm(uint32_t f,unsigned mode){
++    if(stripe_bursts>=T_MAX_GROUPS || stripe_blocked)return;
++    tail_mode=mode;tail_trigger=f;stripe_armed=1;++stripe_bursts;
++    void_log("[stripe] v4 arm=%u triggerFrame=%u mode=%u maxSpans=%u",stripe_bursts,f,mode,T_BUDGET);
++}
++static void tail_finish(uint32_t frame,int verdict,int burst,uint64_t now){
++    if(burst)tail_report(frame,stripe_bursts,verdict);
++    else if(verdict>=0 && ((verdict>0)!=(stripe_prev>0)) && tail_reports<16){
++        ++tail_reports;tail_report(frame,0,verdict);
++    }
++    if(!stripe_blocked && verdict>=0){
++        if(verdict>0 && (!tail_positive || now-tail_positive>=UINT64_C(8000000000)) && tail_pulses<4){
++            tail_positive=now;tail_return_pending=1;++tail_pulses;tail_arm(frame,1);
++        }else if(!verdict && tail_return_pending && tail_recoveries<1){
++            tail_return_pending=0;++tail_recoveries;tail_arm(frame,3);
++        }else if(burst && verdict>0 && tail_mode==1 && tail_pulses==1)tail_arm(frame,2);
++    }
++    tail.valid=0;
++}
++
+--- /dev/null
++++ b/stripe_probe.inc
+@@ -0,0 +1,98 @@
++/* B90 opt-in diagnostic v4. Hosted on the existing GL render thread.
++   Only fixed-point RGBA targets are read. Never retain pixels in files or logs. */
++#include "ds2_stripe_metric.h"
++static int ds2_stripe_enabled;
++static uint64_t stripe_next, stripe_last_info, stripe_started;
++static unsigned stripe_samples, stripe_streaks, stripe_bad, stripe_bursts;
++static int stripe_prev, stripe_armed, stripe_blocked;
++static unsigned stripe_color_total, stripe_color_info;
++static int stripe_color_prev;
++static uint8_t stripe_a[4096*4],stripe_b[4096*4];
++void ds2_stripe_enable(int enabled){
++    /* Set once on the launcher thread before nativeStart creates the renderer. */
++    ds2_stripe_enabled=!!enabled;
++}
++static ds2_band_metric stripe_sample(GLuint fb,int x,int y,int w,int h){
++    ds2_band_metric invalid={.hit=-1};
++    if(w<256||h<96||w>16384||h>16384||stripe_blocked)return invalid;
++    GLint prior,packPbo,skipRows,skipPixels,rowLen,alignment;
++    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&prior);
++    glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING,&packPbo);
++    glGetIntegerv(GL_PACK_ROW_LENGTH,&rowLen);
++    glGetIntegerv(GL_PACK_SKIP_ROWS,&skipRows);
++    glGetIntegerv(GL_PACK_SKIP_PIXELS,&skipPixels);
++    glGetIntegerv(GL_PACK_ALIGNMENT,&alignment);
++    if(packPbo||rowLen||skipRows||skipPixels||(alignment!=1&&alignment!=2&&alignment!=4&&alignment!=8))return invalid;
++    const int n=(w-w/14>4096?4096:w-w/14)&~1;
++    int line=h/16,start=x+(w-n)/2;
++    if(start<0||y<0)return invalid;
++    GLenum pre=glGetError();
++    if(pre!=GL_NO_ERROR){
++        void_log("[stripe] earlier GL error=%04X before row scan",pre);
++        stripe_blocked=1;return invalid;
++    }
++    bind_framebuffer(GL_READ_FRAMEBUFFER,fb);
++    GLint src=GL_NONE;
++    glGetIntegerv(GL_READ_BUFFER,&src);
++    int ok=(src==(fb?GL_COLOR_ATTACHMENT0:GL_BACK) &&
++            glCheckFramebufferStatus(GL_READ_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE);
++    if(ok){
++        glReadPixels(start,y+line,n,1,GL_RGBA,GL_UNSIGNED_BYTE,stripe_a);
++        glReadPixels(start,y+h-line-1,n,1,GL_RGBA,GL_UNSIGNED_BYTE,stripe_b);
++    }
++    bind_framebuffer(GL_READ_FRAMEBUFFER,(GLuint)prior);
++    GLenum err=glGetError();
++    if(err!=GL_NO_ERROR){
++        void_log("[stripe] row scan stopped GL=%04X",err);
++        stripe_blocked=1;
++        return invalid;
++    }
++    if(!ok)return invalid;
++    return ds2_measure_bands(stripe_a,stripe_b,n);
++}
++#include "scene_tail.inc"
++static void stripe_present(uint32_t frame,GLuint readFb,int w,int h,int dx,int dy,int dw,int dh,int post){
++    if(!ds2_stripe_enabled||stripe_blocked){stripe_armed=0;return;}
++    uint64_t now=void_monotonic_ns();
++    const int burst=stripe_armed;
++    stripe_armed=0;
++    if(!burst&&now<stripe_next)return;
++    if(!stripe_started){
++        stripe_started=now;
++        void_log("[stripe] v4 active source=%dx%d output=%dx%d 4Hz max=900s",w,h,dw,dh);
++    }
++    if(now-stripe_started>UINT64_C(900000000000)){
++        void_log("[stripe] completed samples=%u flagged=%u entries=%u colorSamples=%u",stripe_samples,stripe_bad,stripe_streaks,stripe_color_total);
++        stripe_blocked=1;return;
++    }
++    stripe_next=now+UINT64_C(250000000);
++    ds2_band_metric a=stripe_sample(readFb,0,0,w,h);
++    ds2_band_metric b=stripe_sample(0,dx,dy,dw,dh);
++    int verdict=(a.hit<0||b.hit<0)?-1:(a.hit|(b.hit<<1));
++    ++stripe_samples;
++    /* Color incidents are frequently single-frame and can also be scripted
++       effects. Record the two readbacks from THIS frame. Never arm or consume
++       a stripe burst for an isolated chroma event. Limit extra event lines. */
++    int chroma=verdict<0?-1:(a.color|(b.color<<1));
++    if(chroma>0)++stripe_color_total;
++    int color_notice=chroma>0 && stripe_color_prev!=chroma && stripe_color_info<24;
++    if(color_notice)++stripe_color_info;
++    stripe_color_prev=chroma;
++    if(verdict>0){
++        ++stripe_bad;
++        if(stripe_prev<=0){
++            ++stripe_streaks;
++        }
++    }
++    if(burst||color_notice||stripe_samples==1||verdict!=stripe_prev||
++        now-stripe_last_info>=UINT64_C(10000000000)){
++        void_log("[stripe] frame=%u ms=%llu post=%d source=%d/%d/%d/%d/%d output=%d/%d/%d/%d/%d samples=%u flagged=%u entries=%u stage=%u coarse=%d/%d colorMask=%d chroma=%d/%d dense=%d/%d colorSamples=%u",
++            frame,(unsigned long long)((now-stripe_started)/1000000),post,
++            a.hit,a.gap100,a.spread100,a.match100,a.edge100,b.hit,b.gap100,b.spread100,b.match100,b.edge100,
++            stripe_samples,stripe_bad,stripe_streaks,burst?stripe_bursts:0,a.coarse100,b.coarse100,chroma,
++            a.chroma100,b.chroma100,a.dense100,b.dense100,stripe_color_total);
++        stripe_last_info=now;
++    }
++    tail_finish(frame,verdict,burst,now);
++    stripe_prev=verdict;
++}

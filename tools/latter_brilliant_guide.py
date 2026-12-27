@@ -1,31 +1,54 @@
-"""Assemble the two printable guides and the offline interactive page for R0.9.5."""
+"""Assemble the two printable guides and the offline interactive page for R0.9.6."""
 import argparse
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / "docs/controls"
-NAME = "DS2-R0.9.5-Latter-Brilliant"
+NAME = "DS2-R0.9.6-Latter-Brilliant"
 LANGS = ("zh-Hans", "en")
+
+# Keep the original content of earlier offline guides reproducible.
+LEGACY_TEXT = [
+    ("可选陀螺仪辅助转向。持物锁定后，左上可收取或长按放下。",
+     "固定触控预设。体感未接入，按键位置随屏幕比例略有不同。"),
+    ("Optional gyro aiming. With lock on, tap Collect or hold Drop at the top left.",
+     "Fixed touch preset. No motion controls. Positions vary with screen size."),
+    ("默认点右侧空白投掷。开启持物锁定后，改点「投掷」。",
+     "抓住后，点右侧空白处投掷，点「解除」放下。"),
+    ("Tap right to throw. With lock on, use Throw instead.",
+     "Tap empty space on the right to throw. Tap Release to drop."),
+    ("转向默认增强，可在设置中改为标准或原版。陀螺仪默认关闭。",
+     "固定触控预设 · 体感操作暂未接入"),
+    ("Swipes default to Boosted. Try Standard or Original for slower turns. Gyroscope starts off.",
+     "Fixed touch preset · Motion controls are pending"),
+    ("默认点右侧空白处投掷，点「解除」放下。开启「念力持物锁定」后，右侧只转镜头。停下连点，等念力键显示「投掷」再点。左上角可收取或长按放下。",
+     "抓住后点右侧空白处投掷，点「解除」放下。"),
+    ("By default, tap an empty area on the right to throw or Release to drop. With Kinesis lock on, right-side swipes only turn the camera. Stop tapping and wait for Throw on the Kinesis button. Tap Collect or hold Drop at the top left.",
+     "Tap open space on the right to throw or Release to drop."),
+]
 
 
 def version_text(text, tag):
-    if tag not in ("R0.9.4", "R0.9.5"):
+    if tag not in ("R0.9.4", "R0.9.5", "R0.9.6"):
         raise ValueError(tag)
-    return text.replace("R0.9.5", tag).replace("0.85.5", "0.85." + tag.rsplit(".", 1)[1])
+    if tag != "R0.9.6":
+        for new, prior in LEGACY_TEXT:
+            text = text.replace(new, prior)
+    return text.replace("R0.9.6", tag).replace("0.85.6", "0.85." + tag.rsplit(".", 1)[1])
 
 
-def illustration(lang, tag="R0.9.5"):
+def illustration(lang, tag="R0.9.6"):
     svg = (ART / f"latter-brilliant.{lang}.svg").read_text(encoding="utf-8")
     node = ET.fromstring(svg)
     if node.get("viewBox") != "0 0 1120 1824" or svg.count('id="corner-key"') != 1:
         raise ValueError("Unexpected illustration dimensions or controls")
-    if "Latter_Brilliant compat" not in svg or "R0.9.5" not in svg:
+    if "Latter_Brilliant compat" not in svg or "R0.9.6" not in svg:
         raise ValueError("Unexpected preset or version")
     return version_text(svg.strip(), tag)
 
 
-def offline_page(tag="R0.9.5"):
+def offline_page(tag="R0.9.6"):
     page = (ART / "latter-brilliant.template.html").read_text(encoding="utf-8")
     for lang, marker in zip(LANGS, ("<!--ZH_ART-->", "<!--EN_ART-->")):
         if page.count(marker) != 1:

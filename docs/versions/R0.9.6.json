@@ -1,0 +1,68 @@
+{
+  "tag": "R0.9.6",
+  "title": "R0.9.6 正式版",
+  "version": "0.85.6",
+  "channel": "stable",
+  "displayName": "DeadSpace2Port",
+  "android": {
+    "packageId": "com.somjs.ds2.android",
+    "build": 92,
+    "signer": "b1131e0bc8aa0d121b259ed7e67829bfd241bd8a48764b37675487ddac720956",
+    "nativeSha256": "3e6bec373f5c58302f1b250d021c113c41243590775c1b161e72776d7ce4651f",
+    "gameVibrationDefault": false,
+    "antiAliasing": "SMAA 1x"
+  },
+  "ios": {
+    "bundleId": "com.somjs.ds2.ios.lc",
+    "build": 40,
+    "uuid": "EF36E8A8-3B09-3505-8F67-0801A129C5BC",
+    "antiAliasing": "SMAA 1x"
+  },
+  "testControlScheme": "Latter_Brilliant compat",
+  "files": {
+    "SomJs-DS2-Android-arm64-0.85.6.apk": {
+      "bytes": 43574685,
+      "sha256": "9726a0accb2b456de974b0edf8824e87740d598ef4bf58de600dfb123c6f6289"
+    },
+    "SomJs-DS2-arm64-iOS-0.85.6-R0.9.6-LC.ipa": {
+      "bytes": 33905654,
+      "sha256": "232292ae7fa5b4cff763ccc4af308035eba9b02c439472462b43a1e1e1ad269d"
+    },
+    "SomJs-DS2-iOS-R0.9.6-LC-symbols.zip": {
+      "bytes": 36900523,
+      "sha256": "cabac6a9b603f652e43272a7986e3b7c5b02543580bf2eb931ee3a0a94461ecb"
+    },
+    "DS2-R0.9.6-Guide.en.html": {
+      "bytes": 15420,
+      "sha256": "b6e3f1b7a1e386017b4664c080397a02d3772e55b95520a38b592336f9d31613"
+    },
+    "DS2-R0.9.6-Guide.zh-Hans.html": {
+      "bytes": 13123,
+      "sha256": "1e2d114abc41f3ca8e8b73f9093f984b067a90229826b9eaed25ea0cf0c90c49"
+    },
+    "DS2-R0.9.6-Latter-Brilliant.html": {
+      "bytes": 56354,
+      "sha256": "9a37156d85de4c414e5154380b7355bb296a60f456008ab567f81bed790d7066"
+    },
+    "SomJs-DS2-Android-R0.9.6-Tester.zip": {
+      "bytes": 43603893,
+      "sha256": "5fc6a0e30404b946c2441b79166983530347dc60b685ffbadd8f29826bdb8309"
+    },
+    "SomJs-DS2-iOS-R0.9.6-Tester.zip": {
+      "bytes": 33934872,
+      "sha256": "6023241d9253a70bf734ce5d9a93183bd84562b0138a620c89e250b51cddf19d"
+    },
+    "DS2-R0.9.6-Latter-Brilliant.en.png": {
+      "bytes": 947317,
+      "sha256": "2171d22d4f2a5804184af225820ee7a753d435539e0d364b3150a55784959ae8"
+    },
+    "DS2-R0.9.6-Latter-Brilliant.zh-Hans.png": {
+      "bytes": 982290,
+      "sha256": "54283809a46716290b39955c56dedef9a7f6f9cc7b491a8675ced9e7049f2730"
+    },
+    "SHA256SUMS.txt": {
+      "bytes": 1003,
+      "sha256": "216de4de7fe50ffce7a8b576c286072aabc8eac5ba89f34be1418b17088e86a1"
+    }
+  }
+}
