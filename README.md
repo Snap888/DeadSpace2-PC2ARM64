@@ -2,9 +2,11 @@
 
 《死亡空间 2》PC 版的 ARM64 静态重编译与移动端适配工程。Android 和 iOS 宿主使用离线生成的代码，不需要 JIT。运行时由使用者提供原 PC 游戏数据。项目与单独发行的《死亡空间》手机版区分开来。
 
-[R1.0.2 双端下载 / Android & iOS downloads](https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.2) · [R1.0.2 校验值](docs/versions/R1.0.2.json) · [开发记录与校验值](docs/versions/README.md) · [早期源码历史](docs/history.md) · [版本同步](docs/private-sync.md)
+[R1.0.3 双端下载 / Android & iOS downloads](https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.3) · [R1.0.3 校验值](docs/versions/R1.0.3.json) · [开发记录与校验值](docs/versions/README.md) · [早期源码历史](docs/history.md) · [版本同步](docs/private-sync.md)
 
-**R1.0.2 正式版**　Android 和 iOS 均为 **1.0.2（97）**。Android 修复 DV 在无重力中举枪后开火键消失的问题。iOS 改进交互、虚拟手柄切换、实体手柄右摇杆和移动时的陀螺仪。**本版本没有额外图形修复。** [更新说明与日志导出](docs/versions/r1.0.2-release-notes.md)
+**R1.0.3 正式版**　Android 和 iOS 均为 **1.0.3（99）**。Android 新增缓冲档位 5–13 和可手动开启的 Vulkan（ANGLE）后端。画面正常的玩家保留现有设置即可。iOS 仅同步版本。 [更新说明与日志导出](docs/versions/r1.0.3-release-notes.md)
+
+**骁龙 865 花屏或卡顿**　在「游戏设置 → 画面 → 故障排查」先对比系统 GLES + 4 档和 Vulkan + 4 档。出现「正在使用 Vulkan（ANGLE）」才算成功启用。详见[两次短测试](docs/versions/r1.0.3-guide.zh-Hans.md#骁龙-865-先做两次短对比)。
 
 ## 上游与致谢
 
@@ -24,7 +26,7 @@
 
 安装 ARM64 APK，启动 **DeadSpace2Port**，选择包含 DAT 文件和 `movies` 的 `game` 文件夹。启动器支持导入游戏数据、存档管理、诊断导出、中文和 English 切换。更新时直接覆盖安装同一应用 ID。
 
-**Android 黑屏复测**　确认首页显示 **1.0.2 (97)**，沿用原画质启动。还有声音但画面全黑时，两秒内按两次系统返回，点「导出诊断包」，选本次运行并「保存到下载」。请在再次启动前私下发送 `DS2-log-*.zip`，附机型、系统、时间及黑屏阶段。
+**Android 黑屏复测**　确认首页显示 **1.0.3 (99)**，沿用原画质启动。还有声音但画面全黑时，两秒内按两次系统返回，点「导出诊断包」，选本次运行并「保存到下载」。请在再次启动前私下发送 `DS2-log-*.zip`，附机型、系统、时间及黑屏阶段。
 
 **游戏震动**　Android 首页可开关，默认关闭。在「游戏设置 → 震动」调节强度和输出。掌机无震感时试「仅机身」，先测试再保存。
 
@@ -48,11 +50,13 @@
 
 [Latter_Brilliant compat 中文操作图与交互指南](docs/controls/README.md#中文)
 
-按键 JSON、游戏存档和诊断报告的详细步骤见 [R1.0.2 中文指南](docs/versions/r1.0.2-guide.zh-Hans.md) 和 [R1.0.2 English guide](docs/versions/r1.0.2-guide.en.md)。
+按键 JSON、游戏存档和诊断报告的详细步骤见 [R1.0.3 中文指南](docs/versions/r1.0.3-guide.zh-Hans.md) 和 [R1.0.3 English guide](docs/versions/r1.0.3-guide.en.md)。
 
 ## English
 
-**R1.0.2 Official Release** Both apps are **1.0.2 (97)**. Android restores the DV fire button while aiming in zero-G flight. iOS improves interaction, virtual gamepad switching, right-stick input and gyro aim while moving. **This release contains no additional graphics fixes.** [Release notes](docs/versions/r1.0.2-release-notes.md)
+**R1.0.3 Official Release** Both apps are **1.0.3 (99)**. Android adds buffer modes 5–13 and optional Vulkan (ANGLE). If your picture is clean, keep your settings. The iOS update only synchronizes the version. [Release notes](docs/versions/r1.0.3-release-notes.md)
+
+**Snapdragon 865 corruption or stuttering** Open **Game settings → Video → Troubleshooting**. Compare System GLES + 4 with Vulkan + 4 and look for **Vulkan (ANGLE) active**. See the [two-run test](docs/versions/r1.0.3-guide.en.md#two-short-tests-for-snapdragon-865).
 
 ### Official game data and installation
 
@@ -64,7 +68,7 @@ The port depends on function locations and data layouts from supported official 
 
 ### Android troubleshooting
 
-**Black screen** Check for **1.0.2 (97)** and keep your existing settings. If you hear audio but have no picture, press Back twice within two seconds. Tap **Export diagnostics**, select that session and tap **Downloads** before starting another game. Send `DS2-log-*.zip` privately with the phone model, OS, time and affected stage.
+**Black screen** Check for **1.0.3 (99)** and keep your existing settings. If you hear audio but have no picture, press Back twice within two seconds. Tap **Export diagnostics**, select that session and tap **Downloads** before starting another game. Send `DS2-log-*.zip` privately with the phone model, OS, time and affected stage.
 
 **Game vibration** The Android home switch defaults to off. Open **Game settings → Rumble** to choose the output and strength. On handhelds try **Device only**, test the pulse and save.
 
@@ -88,4 +92,4 @@ The Save Manager imports and exports raw `.deadspace2saved` files. Android also 
 
 [Latter_Brilliant compat quick reference and interactive guide](docs/controls/README.md#english)
 
-See the [R1.0.2 English guide](docs/versions/r1.0.2-guide.en.md) and [known issues and log export](docs/versions/r1.0.2-release-notes.md#known-issues-and-diagnostic-reports).
+See the [R1.0.3 English guide](docs/versions/r1.0.3-guide.en.md) and [known issues and log export](docs/versions/r1.0.3-release-notes.md#known-issues-and-diagnostic-reports).

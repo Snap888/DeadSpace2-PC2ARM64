@@ -1,5 +1,11 @@
 # 版本记录
 
+## R1.0.3 正式版
+
+Android 和 iOS 均为 **1.0.3（99）**。Android 新增缓冲档位 5–13 和可手动开启的 Vulkan（ANGLE）后端。画面正常的玩家保留现有设置即可。iOS 仅同步版本。
+
+[双端下载](https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.3) · [校验值](R1.0.3.json) · [更新说明与日志导出](r1.0.3-release-notes.md) · [中文指南](r1.0.3-guide.zh-Hans.md) · [English guide](r1.0.3-guide.en.md) · [Latter_Brilliant 操作图](../controls/README.md) · [构建与验证](../../work/r103/README.md)
+
 ## R1.0.2 正式版
 
 Android 和 iOS 均为 **1.0.2（97）**。Android 修复 DV 无重力开火键，iOS 改进交互、虚拟手柄切换、实体手柄右摇杆和移动中的陀螺仪。**本版本没有额外图形修复。**

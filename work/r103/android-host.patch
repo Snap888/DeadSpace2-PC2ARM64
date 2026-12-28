@@ -1,0 +1,1462 @@
+--- a/d3d9_gl.c
++++ b/d3d9_gl.c
+@@ -183,6 +183,8 @@
+     void_android_window_ack(serial);
+ }
+ 
++#include "ds2_egl_start.inc"
++
+ static int gl_init(void)
+ {
+     raster_state_valid = 0;
+@@ -191,32 +193,40 @@
+         if (!vao) { glGenVertexArrays(1, &vao); glBindVertexArray(vao); }
+         return 1;
+     }
+-    egl_display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+-    if (!eglInitialize(egl_display, NULL, NULL)) { void_log("[gl] eglInitialize failed %04X", eglGetError()); return 0; }
+-    void *window = void_android_window_current(&egl_window_serial, 1);   /* NULL in the shell build */
+-    window_mode = window != NULL;
+-    const EGLint attrs[] = {
+-        EGL_SURFACE_TYPE, window_mode ? EGL_WINDOW_BIT | EGL_PBUFFER_BIT : EGL_PBUFFER_BIT,
+-        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT_KHR,
+-        EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
+-        EGL_DEPTH_SIZE, 0, EGL_STENCIL_SIZE, 0, EGL_NONE };
+-    EGLConfig config;
+-    EGLint n = 0;
+-    if (!eglChooseConfig(egl_display, attrs, &config, 1, &n) || !n) { void_log("[gl] no EGL config"); return 0; }
+-    egl_config = config;
+-    const EGLint ctx_attrs[] = { EGL_CONTEXT_CLIENT_VERSION, 3, EGL_CONTEXT_MINOR_VERSION_KHR, 2, EGL_NONE };
+-    egl_context = eglCreateContext(egl_display, config, EGL_NO_CONTEXT, ctx_attrs);
+-    if (egl_context == EGL_NO_CONTEXT) { void_log("[gl] eglCreateContext failed %04X", eglGetError()); return 0; }
+-    const EGLint pb[] = { EGL_WIDTH, 16, EGL_HEIGHT, 16, EGL_NONE };
+-    if (window_mode) {
+-        egl_surface = eglCreateWindowSurface(egl_display, config, (EGLNativeWindowType)window, NULL);
+-        egl_pbuffer = eglCreatePbufferSurface(egl_display, config, pb);
++    if (!ds2_wants_private_vk()) {
++        egl_display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
++        if (!eglInitialize(egl_display, NULL, NULL)) { void_log("[gl] eglInitialize failed %04X", eglGetError()); return 0; }
++        void *window = void_android_window_current(&egl_window_serial, 1);   /* NULL in the shell build */
++        window_mode = window != NULL;
++        const EGLint attrs[] = {
++            EGL_SURFACE_TYPE, window_mode ? EGL_WINDOW_BIT | EGL_PBUFFER_BIT : EGL_PBUFFER_BIT,
++            EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT_KHR,
++            EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
++            EGL_DEPTH_SIZE, 0, EGL_STENCIL_SIZE, 0, EGL_NONE };
++        EGLConfig config;
++        EGLint n = 0;
++        if (!eglChooseConfig(egl_display, attrs, &config, 1, &n) || !n) { void_log("[gl] no EGL config"); return 0; }
++        egl_config = config;
++        const EGLint ctx_attrs[] = { EGL_CONTEXT_CLIENT_VERSION, 3, EGL_CONTEXT_MINOR_VERSION_KHR, 2, EGL_NONE };
++        egl_context = eglCreateContext(egl_display, config, EGL_NO_CONTEXT, ctx_attrs);
++        if (egl_context == EGL_NO_CONTEXT) { void_log("[gl] eglCreateContext failed %04X", eglGetError()); return 0; }
++        const EGLint pb[] = { EGL_WIDTH, 16, EGL_HEIGHT, 16, EGL_NONE };
++        if (window_mode) {
++            egl_surface = eglCreateWindowSurface(egl_display, config, (EGLNativeWindowType)window, NULL);
++            egl_pbuffer = eglCreatePbufferSurface(egl_display, config, pb);
++        } else {
++            egl_surface = eglCreatePbufferSurface(egl_display, config, pb);
++        }
++        if (egl_surface == EGL_NO_SURFACE || !eglMakeCurrent(egl_display, egl_surface, egl_surface, egl_context)) {
++            void_log("[gl] EGL surface/current failed %04X", eglGetError());
++            return 0;
++        }
++        void_log("[backend] requested=system-gles active=system-gles reason=default");
++        ds2_backend_verified(1);
+     } else {
+-        egl_surface = eglCreatePbufferSurface(egl_display, config, pb);
+-    }
+-    if (egl_surface == EGL_NO_SURFACE || !eglMakeCurrent(egl_display, egl_surface, egl_surface, egl_context)) {
+-        void_log("[gl] EGL surface/current failed %04X", eglGetError());
+-        return 0;
++        void *window = void_android_window_current(&egl_window_serial, 1);
++        window_mode = window != NULL;
++        if (!ds2_start_backend(window)) return 0;
+     }
+     if (window_mode) eglSwapInterval(egl_display, egl_swap_interval);
+     atomic_store(&surface_live, window_mode);
+@@ -1035,6 +1045,7 @@
+     if (value < INT32_MIN || value > INT32_MAX) return 0;
+     *out_base = (int32_t)value; return 1;
+ }
++#include "ds2_draw_lab.inc"
+ int d3d_shader_bind2(d3d_device *dev, d3d_shader *vs, d3d_shader *ps, int (*bgra)(d3d_device *, int, int),
+     int *attr_count, const int **attr_usage, const int **attr_index, uint32_t *ps_samplers, uint32_t *vs_samplers,
+     const int **ps_types, const int **vs_types);
+@@ -1605,6 +1616,11 @@
+ 
+         }
+     }
++    GLuint lab_vbo=0;
++    uint32_t lab_at=0;
++    if (ds2_lab_direct_enabled && !local_streams && vertex_bounds && !instances &&
++        !up_vertices && !up_indices && ds2_draw_slice(d,stream_end,first_vertex,last_vertex,
++            base_vertex,indexed,&draw_base,&lab_vbo,&lab_at)) local_streams=1;
+     uint32_t want = 0;
+     if (!attr_cache_ready) {
+         for (int i = 0; i < 16; ++i) attr_cache[i].buffer = FB_UNKNOWN;
+@@ -1630,7 +1646,9 @@
+             d3d_buffer *b = (d3d_buffer *)d->st.streams[e->stream];
+             if (!b) { glVertexAttrib4f((GLuint)i, 0, 0, 0, 1); continue; }
+             int instanced = instances && (d->st.stream_freq[e->stream] & 0x80000000u);
+-            if (local_streams && (b->dirty_pages || (sparse_count && !instanced))) {
++            if (lab_vbo) {
++                buffer = lab_vbo; offset = (uintptr_t)lab_at + e->offset;
++            } else if (local_streams && (b->dirty_pages || (sparse_count && !instanced))) {
+                 if (stream_ring[e->stream] != UINT32_MAX) {
+                     buffer = ring_buffer; offset = (uintptr_t)stream_ring[e->stream] + e->offset;
+                 } else {
+--- a/d3d9_resource.c
++++ b/d3d9_resource.c
+@@ -1134,6 +1134,7 @@
+     const lock_args *a = (const lock_args *)args;
+     d3d_buffer *b = a->b;
+     uint32_t offset = a->offset, size = a->size, flags = a->flags;
++    if (lab_active()) lab_before_lock(b,offset,size,flags,a->fresh!=0);
+     if (a->fresh) BUF_RT(b)->rt_shadow = a->fresh;
+     ++BUF_RT(b)->rt_locks;
+     if (!(flags & D3DLOCK_READONLY)) {
+@@ -1194,7 +1195,8 @@
+ static void run_buffer_unlock(void *args)
+ {
+     d3d_buffer *b = *(d3d_buffer **)args;
+-    if (--BUF_RT(b)->rt_locks == 0 && !b->dirty_pages) d3d_buffer_flush(b);
++    if (--BUF_RT(b)->rt_locks == 0 && !b->dirty_pages && !lab_defer_unlock(b))
++        d3d_buffer_flush(b);
+ }
+ 
+ COM_METHOD(buf, Unlock, 1)
+--- a/d3d9_shader.c
++++ b/d3d9_shader.c
+@@ -1045,6 +1045,8 @@
+                  freed / 1048576.0, wipe ? "driver changed" : "over the limit or unfinished", kept / 1048576.0);
+ }
+ 
++extern int ds2_using_private_vk(void);
++static const char *ds2_cache_bucket(void) { return ds2_using_private_vk() ? "programs-angle-vk" : "programs"; }
+ static int binary_usable(void)
+ {
+     if (binary_state >= 0) return binary_state;
+@@ -1057,7 +1059,7 @@
+     driver_hash = fnv(driver_hash, version ? version : "", version ? strlen(version) : 0);
+     if (binary_state) {
+         char path[1100];
+-        snprintf(path, sizeof path, "%s/programs", dir);
++        snprintf(path, sizeof path, "%s/%s", dir, ds2_cache_bucket());
+         mkdir(path, 0775);
+         binary_housekeeping(path);
+     }
+@@ -1067,7 +1069,7 @@
+ 
+ static void binary_path(const uint64_t key[2], char *path, size_t cap)
+ {
+-    snprintf(path, cap, "%s/programs/%016llx%016llx.bin", void_cache_dir(),
++    snprintf(path, cap, "%s/%s/%016llx%016llx.bin", void_cache_dir(), ds2_cache_bucket(),
+              (unsigned long long)key[0], (unsigned long long)key[1]);
+ }
+ 
+diff --git a/ds2_buffer_lab.inc b/ds2_buffer_lab.inc
+new file mode 100644
+--- /dev/null
++++ b/ds2_buffer_lab.inc
+@@ -0,0 +1,127 @@
++/* Android opt-in experiments, persisted values 7..15. The caller is the GL
++ * thread. No guest address, buffer handle or title-specific data is logged. */
++enum {
++    LAB_MERGE = 7, LAB_MERGE_COPY, LAB_MAP_COPY,
++    LAB_DRAW_MAP, LAB_DRAW_SUB, LAB_DRAW_FRESH, LAB_DRAW_TINY,
++    LAB_DRAW_WIDE, LAB_MERGE_MAP
++};
++typedef struct {
++    uint32_t locks, small, joined, barriers, deferred;
++    uint32_t draws, moved, resets, rejected, exhausted;
++    uint32_t reserved;  /* frame-local scratch allocation limit */
++} ds2_lab_stats;
++static _Thread_local ds2_lab_stats ds2_lab;
++static inline int lab_active(void) { return ds2_ordered_uploads >= LAB_MERGE; }
++static inline int lab_direct_mode(void) {
++    return ds2_ordered_uploads >= LAB_DRAW_MAP && ds2_ordered_uploads <= LAB_DRAW_WIDE;
++}
++static inline int lab_defer_mode(void) {
++    return lab_active() && ds2_ordered_uploads != LAB_MAP_COPY && !ds2_stage.failed;
++}
++static int lab_can_defer(const d3d_buffer *b) {
++    return !b->index && !b->dirty_pages && !b->discard_pending && !b->overwrite_pending &&
++        b->dirty_lo < b->dirty_hi && b->dirty_hi <= b->size &&
++        (b->dirty_lo != 0 || b->dirty_hi != b->size);
++}
++/* Only touch or overlap. Never widen a map over an unowned gap. Flush
++ * before swapping to a new guest shadow, changing lock type or entering
++ * the pooled/page path. A draw is already a flush point in D3D9. */
++static void lab_before_lock(d3d_buffer *b, uint32_t off, uint32_t len, uint32_t flags, int fresh) {
++    if (!lab_active() || b->index || b->dirty_pages) return;
++    int partial = !fresh && len && off <= b->size && len <= b->size - off &&
++        (off || len < b->size) && (flags & D3DLOCK_NOOVERWRITE) &&
++        !(flags & (D3DLOCK_DISCARD | D3DLOCK_READONLY));
++    if (partial) {
++        ++ds2_lab.locks;
++        if (len <= 512u) ++ds2_lab.small;
++    }
++    if (BUF_RT(b)->rt_locks || !lab_can_defer(b)) return;
++    if (lab_defer_mode() && partial && off <= b->dirty_hi && off + len >= b->dirty_lo) {
++        ++ds2_lab.joined;
++    } else {
++        ++ds2_lab.barriers;
++        d3d_buffer_flush(b);
++    }
++}
++static inline int lab_defer_unlock(const d3d_buffer *b) {
++    if (!lab_defer_mode() || !lab_can_defer(b)) return 0;
++    ++ds2_lab.deferred;
++    return 1;
++}
++/* Use private GL storage only. Unsynchronized maps are confined to new,
++ * 64-byte-aligned append slices, never the game's live VB. Orphan the
++ * store before wrapping. GL preserves all prior submitted draw commands.
++ * This is also usable on devices with no EXT_buffer_storage. */
++static int lab_draw_slice(uint32_t len,const void *src,GLuint *vbo,uint32_t *at) {
++    const uint32_t page=512u*1024u, span=(len+63u)&~63u;
++    const int fresh=ds2_ordered_uploads==LAB_DRAW_FRESH;
++    const int sub=ds2_ordered_uploads==LAB_DRAW_SUB;
++    if (ds2_stage.failed || !len || len>page) return 0;
++    if (span>4u*1024u*1024u-ds2_lab.reserved) { ++ds2_lab.exhausted; return 0; }
++    GLenum err=glGetError();
++    if (err!=GL_NO_ERROR) return ds2_stage_error(err,"draw-preflight");
++    GLint previous=0;
++    glGetIntegerv(GL_COPY_READ_BUFFER_BINDING,&previous);
++    if (!ds2_stage.scratch) glGenBuffers(1,&ds2_stage.scratch);
++    err=glGetError();
++    if (err!=GL_NO_ERROR || !ds2_stage.scratch) return ds2_stage_error(err,"draw-create");
++    glBindBuffer(GL_COPY_READ_BUFFER,ds2_stage.scratch);
++    err=glGetError();
++    uint32_t pos=ds2_stage.cursor;
++    const char *where="draw-bind";
++    if (err==GL_NO_ERROR && (fresh || !pos || pos>page-span)) {
++        where="draw-store";
++        pos=0;
++        glBufferData(GL_COPY_READ_BUFFER,fresh?len:page,fresh?src:NULL,GL_STREAM_DRAW);
++        err=glGetError();
++        ++ds2_lab.resets;
++    }
++    if (err==GL_NO_ERROR && !fresh) {
++        if (sub) {
++            where="draw-subdata";
++            glBufferSubData(GL_COPY_READ_BUFFER,pos,len,src);
++            err=glGetError();
++        } else {
++            where="draw-map";
++            void *dst=glMapBufferRange(GL_COPY_READ_BUFFER,pos,len,GL_MAP_WRITE_BIT|GL_MAP_UNSYNCHRONIZED_BIT);
++            if (!dst) { ++ds2_uploads.map_miss; err=glGetError(); if (!err) err=GL_INVALID_OPERATION; }
++            else {
++                memcpy(dst,src,len);
++                where="draw-unmap";
++                if (!glUnmapBuffer(GL_COPY_READ_BUFFER)) {
++                    ++ds2_uploads.unmap_failure;
++                    err=glGetError(); if (!err) err=GL_INVALID_OPERATION;
++                } else err=glGetError();
++            }
++        }
++    }
++    glBindBuffer(GL_COPY_READ_BUFFER,(GLuint)previous);
++    GLenum restore=glGetError();
++    if (err!=GL_NO_ERROR) return ds2_stage_error(err,where);
++    if (restore!=GL_NO_ERROR) return ds2_stage_error(restore,"draw-restore");
++    *vbo=ds2_stage.scratch; *at=pos;
++    ds2_stage.cursor=pos+span;
++    ds2_lab.reserved+=span;
++    if (!fresh && !sub) ++ds2_uploads.mapped;
++    return 1;
++}
++/* Direct draws do not mark the ordinary VB clean. A later incompatible
++ * draw MUST still materialize its pending data through d3d_buffer_flush. */
++int ds2_lab_try_draw(d3d_buffer *b,uint32_t lo,uint32_t len,GLuint *vbo,uint32_t *at) {
++    if (!lab_direct_mode() || ds2_stage.failed || !lab_can_defer(b) || BUF_RT(b)->rt_locks) return 0;
++    uint32_t max=ds2_ordered_uploads==LAB_DRAW_TINY?512u:
++        ds2_ordered_uploads==LAB_DRAW_WIDE?131072u:16384u;
++    if (!len || len>max || lo<b->dirty_lo || lo>=b->dirty_hi || len>b->dirty_hi-lo) {
++        ++ds2_lab.rejected;
++        return 0;
++    }
++    uint64_t start=ds2_upload_now();
++    int ok=lab_draw_slice(len,(const uint8_t *)GPTR(BUF_RT(b)->rt_shadow)+lo,vbo,at);
++    ds2_upload_elapsed(start,ds2_upload_now());
++    if (!ok) return 0;
++    ++ds2_lab.draws;
++    ds2_lab.moved+=len;
++    ++ds2_uploads.vertices;
++    ds2_uploads.bytes+=len;
++    return 1;
++}
+--- a/ds2_buffer_upload.inc
++++ b/ds2_buffer_upload.inc
+@@ -1,4 +1,4 @@
+-/* Preset ids are independent of the speed ordering in the settings UI. */
++/* Preset ids are independent of the display order in the settings UI. */
+ static int ds2_ordered_uploads,ds2_track_uploads;
+ typedef struct {
+     uint64_t bytes,vertices,indices,ordered,mapped,map_miss,unmap_failure;
+@@ -23,6 +23,12 @@
+ } ds2_upload_sample;
+ static _Thread_local ds2_upload_sample ds2_timing;
+ 
++void d3d_buffer_flush(d3d_buffer *b);
++static inline uint64_t ds2_upload_now(void);
++static inline void ds2_upload_elapsed(uint64_t start,uint64_t end);
++static int ds2_stage_error(GLenum error,const char *site);
++int ds2_lab_direct_enabled;
++#include "ds2_buffer_lab.inc"
+ static inline const char *ds2_buffer_mode(void) {
+     if(ds2_stage.failed)return "ordered-fallback";
+     switch(ds2_ordered_uploads){
+@@ -32,6 +38,15 @@
+         case 4:return "vertex-only";
+         case 5:return "sync-map";
+         case 6:return "original-timed";
++        case 7:return "merge-ordered";
++        case 8:return "merge-staged";
++        case 9:return "bus-map";
++        case 10:return "draw-page";
++        case 11:return "draw-write";
++        case 12:return "draw-fresh";
++        case 13:return "draw-tiny";
++        case 14:return "draw-wide";
++        case 15:return "merge-bus-map";
+         default:return "original";
+     }
+ }
+@@ -54,6 +69,7 @@
+     ds2_upload_sample *s=&ds2_timing;
+     // Retire one store per active frame, not one allocation for every draw.
+     ds2_stage.cursor=0;
++    ds2_lab.reserved=0;
+     ++s->frames;
+     if(s->previous_ns && now>s->previous_ns) {
+         uint64_t gap=now-s->previous_ns;
+@@ -88,12 +104,19 @@
+         (unsigned long long)(s->peak_ns/1000),(unsigned long long)(s->longest_call/1000),
+         ds2_upload_percentile(s,50),ds2_upload_percentile(s,95),s->max_gap_ms,s->slow,s->slow_upload,
+         (unsigned long long)ds2_stage.copied,(unsigned long long)ds2_stage.bypassed,(unsigned long long)ds2_stage.errors);
++    if (lab_active()) {
++        void_log("[buffer-lab] frame=%u mode=%s vLocks=%u small=%u joined=%u barriers=%u deferred=%u direct=%u directBytes=%u stores=%u rejected=%u exhausted=%u",
++            frame,ds2_buffer_mode(),ds2_lab.locks,ds2_lab.small,ds2_lab.joined,ds2_lab.barriers,
++            ds2_lab.deferred,ds2_lab.draws,ds2_lab.moved,ds2_lab.resets,ds2_lab.rejected,ds2_lab.exhausted);
++        memset(&ds2_lab,0,sizeof(ds2_lab));
++    }
+     uint64_t prev=s->previous_ns;
+     memset(s,0,sizeof(*s));s->previous_ns=prev;
+ }
+ void ds2_release_uploads(void) {
+     if(ds2_stage.scratch)glDeleteBuffers(1,&ds2_stage.scratch);
+     memset(&ds2_stage,0,sizeof(ds2_stage));
++    memset(&ds2_lab,0,sizeof(ds2_lab));
+     memset(&ds2_timing,0,sizeof(ds2_timing));
+ }
+ static int ds2_stage_error(GLenum error,const char *site){
+@@ -129,7 +152,25 @@
+         glBufferData(GL_COPY_READ_BUFFER,bytes>page?bytes:page,NULL,GL_STREAM_DRAW);
+         err=glGetError();
+     }
+-    if(err==GL_NO_ERROR){
++    if(err==GL_NO_ERROR && (ds2_ordered_uploads==LAB_MAP_COPY || ds2_ordered_uploads==LAB_MERGE_MAP)){
++        site="private-map";
++        void *mapped=glMapBufferRange(GL_COPY_READ_BUFFER,at,length,GL_MAP_WRITE_BIT|GL_MAP_UNSYNCHRONIZED_BIT);
++        if (!mapped) {
++            ++ds2_uploads.map_miss;
++            err=glGetError();
++            glBindBuffer(GL_COPY_READ_BUFFER,(GLuint)prior);
++            return ds2_stage_error(err,site);
++        }
++        memcpy(mapped,src,length);
++        if (!glUnmapBuffer(GL_COPY_READ_BUFFER)) {
++            ++ds2_uploads.unmap_failure;
++            err=glGetError();
++            glBindBuffer(GL_COPY_READ_BUFFER,(GLuint)prior);
++            return ds2_stage_error(err,"private-unmap");
++        }
++        ++ds2_uploads.mapped;
++        err=glGetError();
++    }else if(err==GL_NO_ERROR){
+         site="fill";
+         glBufferSubData(GL_COPY_READ_BUFFER,at,length,src);
+         err=glGetError();
+@@ -168,7 +209,8 @@
+ }
+ 
+ void ds2_configure_uploads(int ordered,int diagnostics){
+-    ds2_ordered_uploads=(ordered>=0 && ordered<=6)?ordered:0;
++    ds2_ordered_uploads=(ordered>=0 && ordered<=LAB_MERGE_MAP)?ordered:0;
++    ds2_lab_direct_enabled=lab_direct_mode();
+     ds2_track_uploads=!!(diagnostics||ds2_ordered_uploads);
+     if(ds2_track_uploads)void_log("[buffer-mode] id=%d mode=%s pixelProbe=%d",ds2_ordered_uploads,ds2_buffer_mode(),!!diagnostics);
+ }
+@@ -190,9 +232,10 @@
+         u->bytes+=length;
+     }
+     const int mode=ds2_ordered_uploads;
+-    if(mode==2 && ds2_staged_upload(target,offset,length,src))return;
++    if((mode==2 || (!index && (mode==LAB_MERGE_COPY || mode==LAB_MAP_COPY || mode==LAB_MERGE_MAP))) &&
++        ds2_staged_upload(target,offset,length,src))return;
+     if(mode==5 && ds2_sync_upload(target,offset,length,src,shadow,capacity,usage))return;
+-    if(mode==1 || mode==2 || mode==5 || (mode==3 && index) || (mode==4 && !index)){
++    if(lab_active() || mode==1 || mode==2 || mode==5 || (mode==3 && index) || (mode==4 && !index)){
+         glBufferSubData(target,offset,length,src);
+         ++u->ordered;
+         return;
+diff --git a/ds2_dispatch.c b/ds2_dispatch.c
+new file mode 100644
+--- /dev/null
++++ b/ds2_dispatch.c
+@@ -0,0 +1,762 @@
++/* Private APK backend. No system settings, global loader overrides or external paths.
++ * Generate only against the exact set of imports from the original application. */
++#include <GLES3/gl32.h>
++#include <EGL/egl.h>
++#include <EGL/eglext.h>
++#include <stdatomic.h>
++#include <string.h>
++#include <stddef.h>
++#ifndef DS2_BACKEND_TEST
++#include <jni.h>
++#include <dlfcn.h>
++#endif
++extern __typeof__(eglChooseConfig) __real_eglChooseConfig;
++extern __typeof__(eglCreateContext) __real_eglCreateContext;
++extern __typeof__(eglCreatePbufferSurface) __real_eglCreatePbufferSurface;
++extern __typeof__(eglCreateWindowSurface) __real_eglCreateWindowSurface;
++extern __typeof__(eglDestroyContext) __real_eglDestroyContext;
++extern __typeof__(eglDestroySurface) __real_eglDestroySurface;
++extern __typeof__(eglGetConfigAttrib) __real_eglGetConfigAttrib;
++extern __typeof__(eglGetCurrentContext) __real_eglGetCurrentContext;
++extern __typeof__(eglGetDisplay) __real_eglGetDisplay;
++extern __typeof__(eglGetError) __real_eglGetError;
++extern __typeof__(eglGetProcAddress) __real_eglGetProcAddress;
++extern __typeof__(eglInitialize) __real_eglInitialize;
++extern __typeof__(eglMakeCurrent) __real_eglMakeCurrent;
++extern __typeof__(eglQuerySurface) __real_eglQuerySurface;
++extern __typeof__(eglReleaseThread) __real_eglReleaseThread;
++extern __typeof__(eglSwapBuffers) __real_eglSwapBuffers;
++extern __typeof__(eglSwapInterval) __real_eglSwapInterval;
++extern __typeof__(eglTerminate) __real_eglTerminate;
++extern __typeof__(glActiveTexture) __real_glActiveTexture;
++extern __typeof__(glAttachShader) __real_glAttachShader;
++extern __typeof__(glBeginQuery) __real_glBeginQuery;
++extern __typeof__(glBindAttribLocation) __real_glBindAttribLocation;
++extern __typeof__(glBindBuffer) __real_glBindBuffer;
++extern __typeof__(glBindFramebuffer) __real_glBindFramebuffer;
++extern __typeof__(glBindSampler) __real_glBindSampler;
++extern __typeof__(glBindTexture) __real_glBindTexture;
++extern __typeof__(glBindVertexArray) __real_glBindVertexArray;
++extern __typeof__(glBlendColor) __real_glBlendColor;
++extern __typeof__(glBlendEquationSeparate) __real_glBlendEquationSeparate;
++extern __typeof__(glBlendFuncSeparate) __real_glBlendFuncSeparate;
++extern __typeof__(glBlitFramebuffer) __real_glBlitFramebuffer;
++extern __typeof__(glBufferData) __real_glBufferData;
++extern __typeof__(glBufferSubData) __real_glBufferSubData;
++extern __typeof__(glCheckFramebufferStatus) __real_glCheckFramebufferStatus;
++extern __typeof__(glClear) __real_glClear;
++extern __typeof__(glClearColor) __real_glClearColor;
++extern __typeof__(glClearDepthf) __real_glClearDepthf;
++extern __typeof__(glClearStencil) __real_glClearStencil;
++extern __typeof__(glClientWaitSync) __real_glClientWaitSync;
++extern __typeof__(glColorMask) __real_glColorMask;
++extern __typeof__(glColorMaski) __real_glColorMaski;
++extern __typeof__(glCompileShader) __real_glCompileShader;
++extern __typeof__(glCompressedTexSubImage2D) __real_glCompressedTexSubImage2D;
++extern __typeof__(glCopyBufferSubData) __real_glCopyBufferSubData;
++extern __typeof__(glCreateProgram) __real_glCreateProgram;
++extern __typeof__(glCreateShader) __real_glCreateShader;
++extern __typeof__(glCullFace) __real_glCullFace;
++extern __typeof__(glDeleteBuffers) __real_glDeleteBuffers;
++extern __typeof__(glDeleteFramebuffers) __real_glDeleteFramebuffers;
++extern __typeof__(glDeleteProgram) __real_glDeleteProgram;
++extern __typeof__(glDeleteQueries) __real_glDeleteQueries;
++extern __typeof__(glDeleteSamplers) __real_glDeleteSamplers;
++extern __typeof__(glDeleteShader) __real_glDeleteShader;
++extern __typeof__(glDeleteSync) __real_glDeleteSync;
++extern __typeof__(glDeleteTextures) __real_glDeleteTextures;
++extern __typeof__(glDeleteVertexArrays) __real_glDeleteVertexArrays;
++extern __typeof__(glDepthFunc) __real_glDepthFunc;
++extern __typeof__(glDepthMask) __real_glDepthMask;
++extern __typeof__(glDepthRangef) __real_glDepthRangef;
++extern __typeof__(glDisable) __real_glDisable;
++extern __typeof__(glDisableVertexAttribArray) __real_glDisableVertexAttribArray;
++extern __typeof__(glDrawArrays) __real_glDrawArrays;
++extern __typeof__(glDrawArraysInstanced) __real_glDrawArraysInstanced;
++extern __typeof__(glDrawBuffers) __real_glDrawBuffers;
++extern __typeof__(glDrawElements) __real_glDrawElements;
++extern __typeof__(glDrawElementsBaseVertex) __real_glDrawElementsBaseVertex;
++extern __typeof__(glDrawElementsInstancedBaseVertex) __real_glDrawElementsInstancedBaseVertex;
++extern __typeof__(glDrawRangeElementsBaseVertex) __real_glDrawRangeElementsBaseVertex;
++extern __typeof__(glEnable) __real_glEnable;
++extern __typeof__(glEnableVertexAttribArray) __real_glEnableVertexAttribArray;
++extern __typeof__(glEndQuery) __real_glEndQuery;
++extern __typeof__(glFenceSync) __real_glFenceSync;
++extern __typeof__(glFlush) __real_glFlush;
++extern __typeof__(glFramebufferTexture2D) __real_glFramebufferTexture2D;
++extern __typeof__(glFramebufferTextureLayer) __real_glFramebufferTextureLayer;
++extern __typeof__(glFrontFace) __real_glFrontFace;
++extern __typeof__(glGenBuffers) __real_glGenBuffers;
++extern __typeof__(glGenFramebuffers) __real_glGenFramebuffers;
++extern __typeof__(glGenQueries) __real_glGenQueries;
++extern __typeof__(glGenSamplers) __real_glGenSamplers;
++extern __typeof__(glGenTextures) __real_glGenTextures;
++extern __typeof__(glGenVertexArrays) __real_glGenVertexArrays;
++extern __typeof__(glGenerateMipmap) __real_glGenerateMipmap;
++extern __typeof__(glGetBooleanv) __real_glGetBooleanv;
++extern __typeof__(glGetError) __real_glGetError;
++extern __typeof__(glGetFloatv) __real_glGetFloatv;
++extern __typeof__(glGetIntegerv) __real_glGetIntegerv;
++extern __typeof__(glGetProgramBinary) __real_glGetProgramBinary;
++extern __typeof__(glGetProgramInfoLog) __real_glGetProgramInfoLog;
++extern __typeof__(glGetProgramiv) __real_glGetProgramiv;
++extern __typeof__(glGetQueryObjectuiv) __real_glGetQueryObjectuiv;
++extern __typeof__(glGetQueryiv) __real_glGetQueryiv;
++extern __typeof__(glGetShaderInfoLog) __real_glGetShaderInfoLog;
++extern __typeof__(glGetShaderSource) __real_glGetShaderSource;
++extern __typeof__(glGetShaderiv) __real_glGetShaderiv;
++extern __typeof__(glGetString) __real_glGetString;
++extern __typeof__(glGetUniformLocation) __real_glGetUniformLocation;
++extern __typeof__(glGetUniformfv) __real_glGetUniformfv;
++extern __typeof__(glGetUniformiv) __real_glGetUniformiv;
++extern __typeof__(glIsEnabled) __real_glIsEnabled;
++extern __typeof__(glLinkProgram) __real_glLinkProgram;
++extern __typeof__(glMapBufferRange) __real_glMapBufferRange;
++extern __typeof__(glPixelStorei) __real_glPixelStorei;
++extern __typeof__(glPolygonOffset) __real_glPolygonOffset;
++extern __typeof__(glProgramBinary) __real_glProgramBinary;
++extern __typeof__(glProgramParameteri) __real_glProgramParameteri;
++extern __typeof__(glReadBuffer) __real_glReadBuffer;
++extern __typeof__(glReadPixels) __real_glReadPixels;
++extern __typeof__(glSamplerParameterf) __real_glSamplerParameterf;
++extern __typeof__(glSamplerParameterfv) __real_glSamplerParameterfv;
++extern __typeof__(glSamplerParameteri) __real_glSamplerParameteri;
++extern __typeof__(glScissor) __real_glScissor;
++extern __typeof__(glShaderSource) __real_glShaderSource;
++extern __typeof__(glStencilFuncSeparate) __real_glStencilFuncSeparate;
++extern __typeof__(glStencilMask) __real_glStencilMask;
++extern __typeof__(glStencilOpSeparate) __real_glStencilOpSeparate;
++extern __typeof__(glTexImage2D) __real_glTexImage2D;
++extern __typeof__(glTexParameteri) __real_glTexParameteri;
++extern __typeof__(glTexStorage2D) __real_glTexStorage2D;
++extern __typeof__(glTexStorage3D) __real_glTexStorage3D;
++extern __typeof__(glTexSubImage2D) __real_glTexSubImage2D;
++extern __typeof__(glTexSubImage3D) __real_glTexSubImage3D;
++extern __typeof__(glUniform1f) __real_glUniform1f;
++extern __typeof__(glUniform1i) __real_glUniform1i;
++extern __typeof__(glUniform1iv) __real_glUniform1iv;
++extern __typeof__(glUniform2f) __real_glUniform2f;
++extern __typeof__(glUniform4f) __real_glUniform4f;
++extern __typeof__(glUniform4fv) __real_glUniform4fv;
++extern __typeof__(glUniform4iv) __real_glUniform4iv;
++extern __typeof__(glUniformMatrix4fv) __real_glUniformMatrix4fv;
++extern __typeof__(glUnmapBuffer) __real_glUnmapBuffer;
++extern __typeof__(glUseProgram) __real_glUseProgram;
++extern __typeof__(glVertexAttrib4f) __real_glVertexAttrib4f;
++extern __typeof__(glVertexAttribDivisor) __real_glVertexAttribDivisor;
++extern __typeof__(glVertexAttribPointer) __real_glVertexAttribPointer;
++extern __typeof__(glViewport) __real_glViewport;
++typedef struct {
++     __typeof__(&eglChooseConfig) eglChooseConfig;
++    __typeof__(&eglCreateContext) eglCreateContext;
++    __typeof__(&eglCreatePbufferSurface) eglCreatePbufferSurface;
++    __typeof__(&eglCreateWindowSurface) eglCreateWindowSurface;
++    __typeof__(&eglDestroyContext) eglDestroyContext;
++    __typeof__(&eglDestroySurface) eglDestroySurface;
++    __typeof__(&eglGetConfigAttrib) eglGetConfigAttrib;
++    __typeof__(&eglGetCurrentContext) eglGetCurrentContext;
++    __typeof__(&eglGetDisplay) eglGetDisplay;
++    __typeof__(&eglGetError) eglGetError;
++    __typeof__(&eglGetProcAddress) eglGetProcAddress;
++    __typeof__(&eglInitialize) eglInitialize;
++    __typeof__(&eglMakeCurrent) eglMakeCurrent;
++    __typeof__(&eglQuerySurface) eglQuerySurface;
++    __typeof__(&eglReleaseThread) eglReleaseThread;
++    __typeof__(&eglSwapBuffers) eglSwapBuffers;
++    __typeof__(&eglSwapInterval) eglSwapInterval;
++    __typeof__(&eglTerminate) eglTerminate;
++    __typeof__(&glActiveTexture) glActiveTexture;
++    __typeof__(&glAttachShader) glAttachShader;
++    __typeof__(&glBeginQuery) glBeginQuery;
++    __typeof__(&glBindAttribLocation) glBindAttribLocation;
++    __typeof__(&glBindBuffer) glBindBuffer;
++    __typeof__(&glBindFramebuffer) glBindFramebuffer;
++    __typeof__(&glBindSampler) glBindSampler;
++    __typeof__(&glBindTexture) glBindTexture;
++    __typeof__(&glBindVertexArray) glBindVertexArray;
++    __typeof__(&glBlendColor) glBlendColor;
++    __typeof__(&glBlendEquationSeparate) glBlendEquationSeparate;
++    __typeof__(&glBlendFuncSeparate) glBlendFuncSeparate;
++    __typeof__(&glBlitFramebuffer) glBlitFramebuffer;
++    __typeof__(&glBufferData) glBufferData;
++    __typeof__(&glBufferSubData) glBufferSubData;
++    __typeof__(&glCheckFramebufferStatus) glCheckFramebufferStatus;
++    __typeof__(&glClear) glClear;
++    __typeof__(&glClearColor) glClearColor;
++    __typeof__(&glClearDepthf) glClearDepthf;
++    __typeof__(&glClearStencil) glClearStencil;
++    __typeof__(&glClientWaitSync) glClientWaitSync;
++    __typeof__(&glColorMask) glColorMask;
++    __typeof__(&glColorMaski) glColorMaski;
++    __typeof__(&glCompileShader) glCompileShader;
++    __typeof__(&glCompressedTexSubImage2D) glCompressedTexSubImage2D;
++    __typeof__(&glCopyBufferSubData) glCopyBufferSubData;
++    __typeof__(&glCreateProgram) glCreateProgram;
++    __typeof__(&glCreateShader) glCreateShader;
++    __typeof__(&glCullFace) glCullFace;
++    __typeof__(&glDeleteBuffers) glDeleteBuffers;
++    __typeof__(&glDeleteFramebuffers) glDeleteFramebuffers;
++    __typeof__(&glDeleteProgram) glDeleteProgram;
++    __typeof__(&glDeleteQueries) glDeleteQueries;
++    __typeof__(&glDeleteSamplers) glDeleteSamplers;
++    __typeof__(&glDeleteShader) glDeleteShader;
++    __typeof__(&glDeleteSync) glDeleteSync;
++    __typeof__(&glDeleteTextures) glDeleteTextures;
++    __typeof__(&glDeleteVertexArrays) glDeleteVertexArrays;
++    __typeof__(&glDepthFunc) glDepthFunc;
++    __typeof__(&glDepthMask) glDepthMask;
++    __typeof__(&glDepthRangef) glDepthRangef;
++    __typeof__(&glDisable) glDisable;
++    __typeof__(&glDisableVertexAttribArray) glDisableVertexAttribArray;
++    __typeof__(&glDrawArrays) glDrawArrays;
++    __typeof__(&glDrawArraysInstanced) glDrawArraysInstanced;
++    __typeof__(&glDrawBuffers) glDrawBuffers;
++    __typeof__(&glDrawElements) glDrawElements;
++    __typeof__(&glDrawElementsBaseVertex) glDrawElementsBaseVertex;
++    __typeof__(&glDrawElementsInstancedBaseVertex) glDrawElementsInstancedBaseVertex;
++    __typeof__(&glDrawRangeElementsBaseVertex) glDrawRangeElementsBaseVertex;
++    __typeof__(&glEnable) glEnable;
++    __typeof__(&glEnableVertexAttribArray) glEnableVertexAttribArray;
++    __typeof__(&glEndQuery) glEndQuery;
++    __typeof__(&glFenceSync) glFenceSync;
++    __typeof__(&glFlush) glFlush;
++    __typeof__(&glFramebufferTexture2D) glFramebufferTexture2D;
++    __typeof__(&glFramebufferTextureLayer) glFramebufferTextureLayer;
++    __typeof__(&glFrontFace) glFrontFace;
++    __typeof__(&glGenBuffers) glGenBuffers;
++    __typeof__(&glGenFramebuffers) glGenFramebuffers;
++    __typeof__(&glGenQueries) glGenQueries;
++    __typeof__(&glGenSamplers) glGenSamplers;
++    __typeof__(&glGenTextures) glGenTextures;
++    __typeof__(&glGenVertexArrays) glGenVertexArrays;
++    __typeof__(&glGenerateMipmap) glGenerateMipmap;
++    __typeof__(&glGetBooleanv) glGetBooleanv;
++    __typeof__(&glGetError) glGetError;
++    __typeof__(&glGetFloatv) glGetFloatv;
++    __typeof__(&glGetIntegerv) glGetIntegerv;
++    __typeof__(&glGetProgramBinary) glGetProgramBinary;
++    __typeof__(&glGetProgramInfoLog) glGetProgramInfoLog;
++    __typeof__(&glGetProgramiv) glGetProgramiv;
++    __typeof__(&glGetQueryObjectuiv) glGetQueryObjectuiv;
++    __typeof__(&glGetQueryiv) glGetQueryiv;
++    __typeof__(&glGetShaderInfoLog) glGetShaderInfoLog;
++    __typeof__(&glGetShaderSource) glGetShaderSource;
++    __typeof__(&glGetShaderiv) glGetShaderiv;
++    __typeof__(&glGetString) glGetString;
++    __typeof__(&glGetUniformLocation) glGetUniformLocation;
++    __typeof__(&glGetUniformfv) glGetUniformfv;
++    __typeof__(&glGetUniformiv) glGetUniformiv;
++    __typeof__(&glIsEnabled) glIsEnabled;
++    __typeof__(&glLinkProgram) glLinkProgram;
++    __typeof__(&glMapBufferRange) glMapBufferRange;
++    __typeof__(&glPixelStorei) glPixelStorei;
++    __typeof__(&glPolygonOffset) glPolygonOffset;
++    __typeof__(&glProgramBinary) glProgramBinary;
++    __typeof__(&glProgramParameteri) glProgramParameteri;
++    __typeof__(&glReadBuffer) glReadBuffer;
++    __typeof__(&glReadPixels) glReadPixels;
++    __typeof__(&glSamplerParameterf) glSamplerParameterf;
++    __typeof__(&glSamplerParameterfv) glSamplerParameterfv;
++    __typeof__(&glSamplerParameteri) glSamplerParameteri;
++    __typeof__(&glScissor) glScissor;
++    __typeof__(&glShaderSource) glShaderSource;
++    __typeof__(&glStencilFuncSeparate) glStencilFuncSeparate;
++    __typeof__(&glStencilMask) glStencilMask;
++    __typeof__(&glStencilOpSeparate) glStencilOpSeparate;
++    __typeof__(&glTexImage2D) glTexImage2D;
++    __typeof__(&glTexParameteri) glTexParameteri;
++    __typeof__(&glTexStorage2D) glTexStorage2D;
++    __typeof__(&glTexStorage3D) glTexStorage3D;
++    __typeof__(&glTexSubImage2D) glTexSubImage2D;
++    __typeof__(&glTexSubImage3D) glTexSubImage3D;
++    __typeof__(&glUniform1f) glUniform1f;
++    __typeof__(&glUniform1i) glUniform1i;
++    __typeof__(&glUniform1iv) glUniform1iv;
++    __typeof__(&glUniform2f) glUniform2f;
++    __typeof__(&glUniform4f) glUniform4f;
++    __typeof__(&glUniform4fv) glUniform4fv;
++    __typeof__(&glUniform4iv) glUniform4iv;
++    __typeof__(&glUniformMatrix4fv) glUniformMatrix4fv;
++    __typeof__(&glUnmapBuffer) glUnmapBuffer;
++    __typeof__(&glUseProgram) glUseProgram;
++    __typeof__(&glVertexAttrib4f) glVertexAttrib4f;
++    __typeof__(&glVertexAttribDivisor) glVertexAttribDivisor;
++    __typeof__(&glVertexAttribPointer) glVertexAttribPointer;
++    __typeof__(&glViewport) glViewport;
++} Ds2Route;
++static const Ds2Route system_driver={
++    .eglChooseConfig = &__real_eglChooseConfig,
++    .eglCreateContext = &__real_eglCreateContext,
++    .eglCreatePbufferSurface = &__real_eglCreatePbufferSurface,
++    .eglCreateWindowSurface = &__real_eglCreateWindowSurface,
++    .eglDestroyContext = &__real_eglDestroyContext,
++    .eglDestroySurface = &__real_eglDestroySurface,
++    .eglGetConfigAttrib = &__real_eglGetConfigAttrib,
++    .eglGetCurrentContext = &__real_eglGetCurrentContext,
++    .eglGetDisplay = &__real_eglGetDisplay,
++    .eglGetError = &__real_eglGetError,
++    .eglGetProcAddress = &__real_eglGetProcAddress,
++    .eglInitialize = &__real_eglInitialize,
++    .eglMakeCurrent = &__real_eglMakeCurrent,
++    .eglQuerySurface = &__real_eglQuerySurface,
++    .eglReleaseThread = &__real_eglReleaseThread,
++    .eglSwapBuffers = &__real_eglSwapBuffers,
++    .eglSwapInterval = &__real_eglSwapInterval,
++    .eglTerminate = &__real_eglTerminate,
++    .glActiveTexture = &__real_glActiveTexture,
++    .glAttachShader = &__real_glAttachShader,
++    .glBeginQuery = &__real_glBeginQuery,
++    .glBindAttribLocation = &__real_glBindAttribLocation,
++    .glBindBuffer = &__real_glBindBuffer,
++    .glBindFramebuffer = &__real_glBindFramebuffer,
++    .glBindSampler = &__real_glBindSampler,
++    .glBindTexture = &__real_glBindTexture,
++    .glBindVertexArray = &__real_glBindVertexArray,
++    .glBlendColor = &__real_glBlendColor,
++    .glBlendEquationSeparate = &__real_glBlendEquationSeparate,
++    .glBlendFuncSeparate = &__real_glBlendFuncSeparate,
++    .glBlitFramebuffer = &__real_glBlitFramebuffer,
++    .glBufferData = &__real_glBufferData,
++    .glBufferSubData = &__real_glBufferSubData,
++    .glCheckFramebufferStatus = &__real_glCheckFramebufferStatus,
++    .glClear = &__real_glClear,
++    .glClearColor = &__real_glClearColor,
++    .glClearDepthf = &__real_glClearDepthf,
++    .glClearStencil = &__real_glClearStencil,
++    .glClientWaitSync = &__real_glClientWaitSync,
++    .glColorMask = &__real_glColorMask,
++    .glColorMaski = &__real_glColorMaski,
++    .glCompileShader = &__real_glCompileShader,
++    .glCompressedTexSubImage2D = &__real_glCompressedTexSubImage2D,
++    .glCopyBufferSubData = &__real_glCopyBufferSubData,
++    .glCreateProgram = &__real_glCreateProgram,
++    .glCreateShader = &__real_glCreateShader,
++    .glCullFace = &__real_glCullFace,
++    .glDeleteBuffers = &__real_glDeleteBuffers,
++    .glDeleteFramebuffers = &__real_glDeleteFramebuffers,
++    .glDeleteProgram = &__real_glDeleteProgram,
++    .glDeleteQueries = &__real_glDeleteQueries,
++    .glDeleteSamplers = &__real_glDeleteSamplers,
++    .glDeleteShader = &__real_glDeleteShader,
++    .glDeleteSync = &__real_glDeleteSync,
++    .glDeleteTextures = &__real_glDeleteTextures,
++    .glDeleteVertexArrays = &__real_glDeleteVertexArrays,
++    .glDepthFunc = &__real_glDepthFunc,
++    .glDepthMask = &__real_glDepthMask,
++    .glDepthRangef = &__real_glDepthRangef,
++    .glDisable = &__real_glDisable,
++    .glDisableVertexAttribArray = &__real_glDisableVertexAttribArray,
++    .glDrawArrays = &__real_glDrawArrays,
++    .glDrawArraysInstanced = &__real_glDrawArraysInstanced,
++    .glDrawBuffers = &__real_glDrawBuffers,
++    .glDrawElements = &__real_glDrawElements,
++    .glDrawElementsBaseVertex = &__real_glDrawElementsBaseVertex,
++    .glDrawElementsInstancedBaseVertex = &__real_glDrawElementsInstancedBaseVertex,
++    .glDrawRangeElementsBaseVertex = &__real_glDrawRangeElementsBaseVertex,
++    .glEnable = &__real_glEnable,
++    .glEnableVertexAttribArray = &__real_glEnableVertexAttribArray,
++    .glEndQuery = &__real_glEndQuery,
++    .glFenceSync = &__real_glFenceSync,
++    .glFlush = &__real_glFlush,
++    .glFramebufferTexture2D = &__real_glFramebufferTexture2D,
++    .glFramebufferTextureLayer = &__real_glFramebufferTextureLayer,
++    .glFrontFace = &__real_glFrontFace,
++    .glGenBuffers = &__real_glGenBuffers,
++    .glGenFramebuffers = &__real_glGenFramebuffers,
++    .glGenQueries = &__real_glGenQueries,
++    .glGenSamplers = &__real_glGenSamplers,
++    .glGenTextures = &__real_glGenTextures,
++    .glGenVertexArrays = &__real_glGenVertexArrays,
++    .glGenerateMipmap = &__real_glGenerateMipmap,
++    .glGetBooleanv = &__real_glGetBooleanv,
++    .glGetError = &__real_glGetError,
++    .glGetFloatv = &__real_glGetFloatv,
++    .glGetIntegerv = &__real_glGetIntegerv,
++    .glGetProgramBinary = &__real_glGetProgramBinary,
++    .glGetProgramInfoLog = &__real_glGetProgramInfoLog,
++    .glGetProgramiv = &__real_glGetProgramiv,
++    .glGetQueryObjectuiv = &__real_glGetQueryObjectuiv,
++    .glGetQueryiv = &__real_glGetQueryiv,
++    .glGetShaderInfoLog = &__real_glGetShaderInfoLog,
++    .glGetShaderSource = &__real_glGetShaderSource,
++    .glGetShaderiv = &__real_glGetShaderiv,
++    .glGetString = &__real_glGetString,
++    .glGetUniformLocation = &__real_glGetUniformLocation,
++    .glGetUniformfv = &__real_glGetUniformfv,
++    .glGetUniformiv = &__real_glGetUniformiv,
++    .glIsEnabled = &__real_glIsEnabled,
++    .glLinkProgram = &__real_glLinkProgram,
++    .glMapBufferRange = &__real_glMapBufferRange,
++    .glPixelStorei = &__real_glPixelStorei,
++    .glPolygonOffset = &__real_glPolygonOffset,
++    .glProgramBinary = &__real_glProgramBinary,
++    .glProgramParameteri = &__real_glProgramParameteri,
++    .glReadBuffer = &__real_glReadBuffer,
++    .glReadPixels = &__real_glReadPixels,
++    .glSamplerParameterf = &__real_glSamplerParameterf,
++    .glSamplerParameterfv = &__real_glSamplerParameterfv,
++    .glSamplerParameteri = &__real_glSamplerParameteri,
++    .glScissor = &__real_glScissor,
++    .glShaderSource = &__real_glShaderSource,
++    .glStencilFuncSeparate = &__real_glStencilFuncSeparate,
++    .glStencilMask = &__real_glStencilMask,
++    .glStencilOpSeparate = &__real_glStencilOpSeparate,
++    .glTexImage2D = &__real_glTexImage2D,
++    .glTexParameteri = &__real_glTexParameteri,
++    .glTexStorage2D = &__real_glTexStorage2D,
++    .glTexStorage3D = &__real_glTexStorage3D,
++    .glTexSubImage2D = &__real_glTexSubImage2D,
++    .glTexSubImage3D = &__real_glTexSubImage3D,
++    .glUniform1f = &__real_glUniform1f,
++    .glUniform1i = &__real_glUniform1i,
++    .glUniform1iv = &__real_glUniform1iv,
++    .glUniform2f = &__real_glUniform2f,
++    .glUniform4f = &__real_glUniform4f,
++    .glUniform4fv = &__real_glUniform4fv,
++    .glUniform4iv = &__real_glUniform4iv,
++    .glUniformMatrix4fv = &__real_glUniformMatrix4fv,
++    .glUnmapBuffer = &__real_glUnmapBuffer,
++    .glUseProgram = &__real_glUseProgram,
++    .glVertexAttrib4f = &__real_glVertexAttrib4f,
++    .glVertexAttribDivisor = &__real_glVertexAttribDivisor,
++    .glVertexAttribPointer = &__real_glVertexAttribPointer,
++    .glViewport = &__real_glViewport,
++};
++static Ds2Route vk;
++static _Atomic(const Ds2Route *) route=&system_driver;
++static atomic_int requested;
++static atomic_int verified_backend;
++static void *private_library;
++static __eglMustCastToProperFunctionPointerType (*lookup)(const char *);
++EGLBoolean __wrap_eglChooseConfig(EGLDisplay dpy, const EGLint *attrib_list, EGLConfig *configs, EGLint config_size, EGLint *num_config) { return atomic_load_explicit(&route,memory_order_acquire)->eglChooseConfig(dpy, attrib_list, configs, config_size, num_config); }
++EGLContext __wrap_eglCreateContext(EGLDisplay dpy, EGLConfig config, EGLContext share_context, const EGLint *attrib_list) { return atomic_load_explicit(&route,memory_order_acquire)->eglCreateContext(dpy, config, share_context, attrib_list); }
++EGLSurface __wrap_eglCreatePbufferSurface(EGLDisplay dpy, EGLConfig config, const EGLint *attrib_list) { return atomic_load_explicit(&route,memory_order_acquire)->eglCreatePbufferSurface(dpy, config, attrib_list); }
++EGLSurface __wrap_eglCreateWindowSurface(EGLDisplay dpy, EGLConfig config, EGLNativeWindowType win, const EGLint *attrib_list) { return atomic_load_explicit(&route,memory_order_acquire)->eglCreateWindowSurface(dpy, config, win, attrib_list); }
++EGLBoolean __wrap_eglDestroyContext(EGLDisplay dpy, EGLContext ctx) { return atomic_load_explicit(&route,memory_order_acquire)->eglDestroyContext(dpy, ctx); }
++EGLBoolean __wrap_eglDestroySurface(EGLDisplay dpy, EGLSurface surface) { return atomic_load_explicit(&route,memory_order_acquire)->eglDestroySurface(dpy, surface); }
++EGLBoolean __wrap_eglGetConfigAttrib(EGLDisplay dpy, EGLConfig config, EGLint attribute, EGLint *value) { return atomic_load_explicit(&route,memory_order_acquire)->eglGetConfigAttrib(dpy, config, attribute, value); }
++EGLContext __wrap_eglGetCurrentContext(void) { return atomic_load_explicit(&route,memory_order_acquire)->eglGetCurrentContext(); }
++EGLDisplay __wrap_eglGetDisplay(EGLNativeDisplayType display_id) { return atomic_load_explicit(&route,memory_order_acquire)->eglGetDisplay(display_id); }
++EGLint __wrap_eglGetError(void) { return atomic_load_explicit(&route,memory_order_acquire)->eglGetError(); }
++__eglMustCastToProperFunctionPointerType __wrap_eglGetProcAddress(const char *procname) { return atomic_load_explicit(&route,memory_order_acquire)->eglGetProcAddress(procname); }
++EGLBoolean __wrap_eglInitialize(EGLDisplay dpy, EGLint *major, EGLint *minor) { return atomic_load_explicit(&route,memory_order_acquire)->eglInitialize(dpy, major, minor); }
++EGLBoolean __wrap_eglMakeCurrent(EGLDisplay dpy, EGLSurface draw, EGLSurface read, EGLContext ctx) { return atomic_load_explicit(&route,memory_order_acquire)->eglMakeCurrent(dpy, draw, read, ctx); }
++EGLBoolean __wrap_eglQuerySurface(EGLDisplay dpy, EGLSurface surface, EGLint attribute, EGLint *value) { return atomic_load_explicit(&route,memory_order_acquire)->eglQuerySurface(dpy, surface, attribute, value); }
++EGLBoolean __wrap_eglReleaseThread(void) { return atomic_load_explicit(&route,memory_order_acquire)->eglReleaseThread(); }
++EGLBoolean __wrap_eglSwapBuffers(EGLDisplay dpy, EGLSurface surface) { return atomic_load_explicit(&route,memory_order_acquire)->eglSwapBuffers(dpy, surface); }
++EGLBoolean __wrap_eglSwapInterval(EGLDisplay dpy, EGLint interval) { return atomic_load_explicit(&route,memory_order_acquire)->eglSwapInterval(dpy, interval); }
++EGLBoolean __wrap_eglTerminate(EGLDisplay dpy) { return atomic_load_explicit(&route,memory_order_acquire)->eglTerminate(dpy); }
++void __wrap_glActiveTexture(GLenum texture) { atomic_load_explicit(&route,memory_order_acquire)->glActiveTexture(texture); }
++void __wrap_glAttachShader(GLuint program, GLuint shader) { atomic_load_explicit(&route,memory_order_acquire)->glAttachShader(program, shader); }
++void __wrap_glBeginQuery(GLenum target, GLuint id) { atomic_load_explicit(&route,memory_order_acquire)->glBeginQuery(target, id); }
++void __wrap_glBindAttribLocation(GLuint program, GLuint index, const GLchar *name) { atomic_load_explicit(&route,memory_order_acquire)->glBindAttribLocation(program, index, name); }
++void __wrap_glBindBuffer(GLenum target, GLuint buffer) { atomic_load_explicit(&route,memory_order_acquire)->glBindBuffer(target, buffer); }
++void __wrap_glBindFramebuffer(GLenum target, GLuint framebuffer) { atomic_load_explicit(&route,memory_order_acquire)->glBindFramebuffer(target, framebuffer); }
++void __wrap_glBindSampler(GLuint unit, GLuint sampler) { atomic_load_explicit(&route,memory_order_acquire)->glBindSampler(unit, sampler); }
++void __wrap_glBindTexture(GLenum target, GLuint texture) { atomic_load_explicit(&route,memory_order_acquire)->glBindTexture(target, texture); }
++void __wrap_glBindVertexArray(GLuint array) { atomic_load_explicit(&route,memory_order_acquire)->glBindVertexArray(array); }
++void __wrap_glBlendColor(GLfloat red, GLfloat green, GLfloat blue, GLfloat alpha) { atomic_load_explicit(&route,memory_order_acquire)->glBlendColor(red, green, blue, alpha); }
++void __wrap_glBlendEquationSeparate(GLenum modeRGB, GLenum modeAlpha) { atomic_load_explicit(&route,memory_order_acquire)->glBlendEquationSeparate(modeRGB, modeAlpha); }
++void __wrap_glBlendFuncSeparate(GLenum sfactorRGB, GLenum dfactorRGB, GLenum sfactorAlpha, GLenum dfactorAlpha) { atomic_load_explicit(&route,memory_order_acquire)->glBlendFuncSeparate(sfactorRGB, dfactorRGB, sfactorAlpha, dfactorAlpha); }
++void __wrap_glBlitFramebuffer(GLint srcX0, GLint srcY0, GLint srcX1, GLint srcY1, GLint dstX0, GLint dstY0, GLint dstX1, GLint dstY1, GLbitfield mask, GLenum filter) { atomic_load_explicit(&route,memory_order_acquire)->glBlitFramebuffer(srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1, mask, filter); }
++void __wrap_glBufferData(GLenum target, GLsizeiptr size, const void *data, GLenum usage) { atomic_load_explicit(&route,memory_order_acquire)->glBufferData(target, size, data, usage); }
++void __wrap_glBufferSubData(GLenum target, GLintptr offset, GLsizeiptr size, const void *data) { atomic_load_explicit(&route,memory_order_acquire)->glBufferSubData(target, offset, size, data); }
++GLenum __wrap_glCheckFramebufferStatus(GLenum target) { return atomic_load_explicit(&route,memory_order_acquire)->glCheckFramebufferStatus(target); }
++void __wrap_glClear(GLbitfield mask) { atomic_load_explicit(&route,memory_order_acquire)->glClear(mask); }
++void __wrap_glClearColor(GLfloat red, GLfloat green, GLfloat blue, GLfloat alpha) { atomic_load_explicit(&route,memory_order_acquire)->glClearColor(red, green, blue, alpha); }
++void __wrap_glClearDepthf(GLfloat d) { atomic_load_explicit(&route,memory_order_acquire)->glClearDepthf(d); }
++void __wrap_glClearStencil(GLint s) { atomic_load_explicit(&route,memory_order_acquire)->glClearStencil(s); }
++GLenum __wrap_glClientWaitSync(GLsync sync, GLbitfield flags, GLuint64 timeout) { return atomic_load_explicit(&route,memory_order_acquire)->glClientWaitSync(sync, flags, timeout); }
++void __wrap_glColorMask(GLboolean red, GLboolean green, GLboolean blue, GLboolean alpha) { atomic_load_explicit(&route,memory_order_acquire)->glColorMask(red, green, blue, alpha); }
++void __wrap_glColorMaski(GLuint index, GLboolean r, GLboolean g, GLboolean b, GLboolean a) { atomic_load_explicit(&route,memory_order_acquire)->glColorMaski(index, r, g, b, a); }
++void __wrap_glCompileShader(GLuint shader) { atomic_load_explicit(&route,memory_order_acquire)->glCompileShader(shader); }
++void __wrap_glCompressedTexSubImage2D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLsizei width, GLsizei height, GLenum format, GLsizei imageSize, const void *data) { atomic_load_explicit(&route,memory_order_acquire)->glCompressedTexSubImage2D(target, level, xoffset, yoffset, width, height, format, imageSize, data); }
++void __wrap_glCopyBufferSubData(GLenum readTarget, GLenum writeTarget, GLintptr readOffset, GLintptr writeOffset, GLsizeiptr size) { atomic_load_explicit(&route,memory_order_acquire)->glCopyBufferSubData(readTarget, writeTarget, readOffset, writeOffset, size); }
++GLuint __wrap_glCreateProgram(void) { return atomic_load_explicit(&route,memory_order_acquire)->glCreateProgram(); }
++GLuint __wrap_glCreateShader(GLenum type) { return atomic_load_explicit(&route,memory_order_acquire)->glCreateShader(type); }
++void __wrap_glCullFace(GLenum mode) { atomic_load_explicit(&route,memory_order_acquire)->glCullFace(mode); }
++void __wrap_glDeleteBuffers(GLsizei n, const GLuint *buffers) { atomic_load_explicit(&route,memory_order_acquire)->glDeleteBuffers(n, buffers); }
++void __wrap_glDeleteFramebuffers(GLsizei n, const GLuint *framebuffers) { atomic_load_explicit(&route,memory_order_acquire)->glDeleteFramebuffers(n, framebuffers); }
++void __wrap_glDeleteProgram(GLuint program) { atomic_load_explicit(&route,memory_order_acquire)->glDeleteProgram(program); }
++void __wrap_glDeleteQueries(GLsizei n, const GLuint *ids) { atomic_load_explicit(&route,memory_order_acquire)->glDeleteQueries(n, ids); }
++void __wrap_glDeleteSamplers(GLsizei count, const GLuint *samplers) { atomic_load_explicit(&route,memory_order_acquire)->glDeleteSamplers(count, samplers); }
++void __wrap_glDeleteShader(GLuint shader) { atomic_load_explicit(&route,memory_order_acquire)->glDeleteShader(shader); }
++void __wrap_glDeleteSync(GLsync sync) { atomic_load_explicit(&route,memory_order_acquire)->glDeleteSync(sync); }
++void __wrap_glDeleteTextures(GLsizei n, const GLuint *textures) { atomic_load_explicit(&route,memory_order_acquire)->glDeleteTextures(n, textures); }
++void __wrap_glDeleteVertexArrays(GLsizei n, const GLuint *arrays) { atomic_load_explicit(&route,memory_order_acquire)->glDeleteVertexArrays(n, arrays); }
++void __wrap_glDepthFunc(GLenum func) { atomic_load_explicit(&route,memory_order_acquire)->glDepthFunc(func); }
++void __wrap_glDepthMask(GLboolean flag) { atomic_load_explicit(&route,memory_order_acquire)->glDepthMask(flag); }
++void __wrap_glDepthRangef(GLfloat n, GLfloat f) { atomic_load_explicit(&route,memory_order_acquire)->glDepthRangef(n, f); }
++void __wrap_glDisable(GLenum cap) { atomic_load_explicit(&route,memory_order_acquire)->glDisable(cap); }
++void __wrap_glDisableVertexAttribArray(GLuint index) { atomic_load_explicit(&route,memory_order_acquire)->glDisableVertexAttribArray(index); }
++void __wrap_glDrawArrays(GLenum mode, GLint first, GLsizei count) { atomic_load_explicit(&route,memory_order_acquire)->glDrawArrays(mode, first, count); }
++void __wrap_glDrawArraysInstanced(GLenum mode, GLint first, GLsizei count, GLsizei instancecount) { atomic_load_explicit(&route,memory_order_acquire)->glDrawArraysInstanced(mode, first, count, instancecount); }
++void __wrap_glDrawBuffers(GLsizei n, const GLenum *bufs) { atomic_load_explicit(&route,memory_order_acquire)->glDrawBuffers(n, bufs); }
++void __wrap_glDrawElements(GLenum mode, GLsizei count, GLenum type, const void *indices) { atomic_load_explicit(&route,memory_order_acquire)->glDrawElements(mode, count, type, indices); }
++void __wrap_glDrawElementsBaseVertex(GLenum mode, GLsizei count, GLenum type, const void *indices, GLint basevertex) { atomic_load_explicit(&route,memory_order_acquire)->glDrawElementsBaseVertex(mode, count, type, indices, basevertex); }
++void __wrap_glDrawElementsInstancedBaseVertex(GLenum mode, GLsizei count, GLenum type, const void *indices, GLsizei instancecount, GLint basevertex) { atomic_load_explicit(&route,memory_order_acquire)->glDrawElementsInstancedBaseVertex(mode, count, type, indices, instancecount, basevertex); }
++void __wrap_glDrawRangeElementsBaseVertex(GLenum mode, GLuint start, GLuint end, GLsizei count, GLenum type, const void *indices, GLint basevertex) { atomic_load_explicit(&route,memory_order_acquire)->glDrawRangeElementsBaseVertex(mode, start, end, count, type, indices, basevertex); }
++void __wrap_glEnable(GLenum cap) { atomic_load_explicit(&route,memory_order_acquire)->glEnable(cap); }
++void __wrap_glEnableVertexAttribArray(GLuint index) { atomic_load_explicit(&route,memory_order_acquire)->glEnableVertexAttribArray(index); }
++void __wrap_glEndQuery(GLenum target) { atomic_load_explicit(&route,memory_order_acquire)->glEndQuery(target); }
++GLsync __wrap_glFenceSync(GLenum condition, GLbitfield flags) { return atomic_load_explicit(&route,memory_order_acquire)->glFenceSync(condition, flags); }
++void __wrap_glFlush(void) { atomic_load_explicit(&route,memory_order_acquire)->glFlush(); }
++void __wrap_glFramebufferTexture2D(GLenum target, GLenum attachment, GLenum textarget, GLuint texture, GLint level) { atomic_load_explicit(&route,memory_order_acquire)->glFramebufferTexture2D(target, attachment, textarget, texture, level); }
++void __wrap_glFramebufferTextureLayer(GLenum target, GLenum attachment, GLuint texture, GLint level, GLint layer) { atomic_load_explicit(&route,memory_order_acquire)->glFramebufferTextureLayer(target, attachment, texture, level, layer); }
++void __wrap_glFrontFace(GLenum mode) { atomic_load_explicit(&route,memory_order_acquire)->glFrontFace(mode); }
++void __wrap_glGenBuffers(GLsizei n, GLuint *buffers) { atomic_load_explicit(&route,memory_order_acquire)->glGenBuffers(n, buffers); }
++void __wrap_glGenFramebuffers(GLsizei n, GLuint *framebuffers) { atomic_load_explicit(&route,memory_order_acquire)->glGenFramebuffers(n, framebuffers); }
++void __wrap_glGenQueries(GLsizei n, GLuint *ids) { atomic_load_explicit(&route,memory_order_acquire)->glGenQueries(n, ids); }
++void __wrap_glGenSamplers(GLsizei count, GLuint *samplers) { atomic_load_explicit(&route,memory_order_acquire)->glGenSamplers(count, samplers); }
++void __wrap_glGenTextures(GLsizei n, GLuint *textures) { atomic_load_explicit(&route,memory_order_acquire)->glGenTextures(n, textures); }
++void __wrap_glGenVertexArrays(GLsizei n, GLuint *arrays) { atomic_load_explicit(&route,memory_order_acquire)->glGenVertexArrays(n, arrays); }
++void __wrap_glGenerateMipmap(GLenum target) { atomic_load_explicit(&route,memory_order_acquire)->glGenerateMipmap(target); }
++void __wrap_glGetBooleanv(GLenum pname, GLboolean *data) { atomic_load_explicit(&route,memory_order_acquire)->glGetBooleanv(pname, data); }
++GLenum __wrap_glGetError(void) { return atomic_load_explicit(&route,memory_order_acquire)->glGetError(); }
++void __wrap_glGetFloatv(GLenum pname, GLfloat *data) { atomic_load_explicit(&route,memory_order_acquire)->glGetFloatv(pname, data); }
++void __wrap_glGetIntegerv(GLenum pname, GLint *data) { atomic_load_explicit(&route,memory_order_acquire)->glGetIntegerv(pname, data); }
++void __wrap_glGetProgramBinary(GLuint program, GLsizei bufSize, GLsizei *length, GLenum *binaryFormat, void *binary) { atomic_load_explicit(&route,memory_order_acquire)->glGetProgramBinary(program, bufSize, length, binaryFormat, binary); }
++void __wrap_glGetProgramInfoLog(GLuint program, GLsizei bufSize, GLsizei *length, GLchar *infoLog) { atomic_load_explicit(&route,memory_order_acquire)->glGetProgramInfoLog(program, bufSize, length, infoLog); }
++void __wrap_glGetProgramiv(GLuint program, GLenum pname, GLint *params) { atomic_load_explicit(&route,memory_order_acquire)->glGetProgramiv(program, pname, params); }
++void __wrap_glGetQueryObjectuiv(GLuint id, GLenum pname, GLuint *params) { atomic_load_explicit(&route,memory_order_acquire)->glGetQueryObjectuiv(id, pname, params); }
++void __wrap_glGetQueryiv(GLenum target, GLenum pname, GLint *params) { atomic_load_explicit(&route,memory_order_acquire)->glGetQueryiv(target, pname, params); }
++void __wrap_glGetShaderInfoLog(GLuint shader, GLsizei bufSize, GLsizei *length, GLchar *infoLog) { atomic_load_explicit(&route,memory_order_acquire)->glGetShaderInfoLog(shader, bufSize, length, infoLog); }
++void __wrap_glGetShaderSource(GLuint shader, GLsizei bufSize, GLsizei *length, GLchar *source) { atomic_load_explicit(&route,memory_order_acquire)->glGetShaderSource(shader, bufSize, length, source); }
++void __wrap_glGetShaderiv(GLuint shader, GLenum pname, GLint *params) { atomic_load_explicit(&route,memory_order_acquire)->glGetShaderiv(shader, pname, params); }
++const GLubyte * __wrap_glGetString(GLenum name) { return atomic_load_explicit(&route,memory_order_acquire)->glGetString(name); }
++GLint __wrap_glGetUniformLocation(GLuint program, const GLchar *name) { return atomic_load_explicit(&route,memory_order_acquire)->glGetUniformLocation(program, name); }
++void __wrap_glGetUniformfv(GLuint program, GLint location, GLfloat *params) { atomic_load_explicit(&route,memory_order_acquire)->glGetUniformfv(program, location, params); }
++void __wrap_glGetUniformiv(GLuint program, GLint location, GLint *params) { atomic_load_explicit(&route,memory_order_acquire)->glGetUniformiv(program, location, params); }
++GLboolean __wrap_glIsEnabled(GLenum cap) { return atomic_load_explicit(&route,memory_order_acquire)->glIsEnabled(cap); }
++void __wrap_glLinkProgram(GLuint program) { atomic_load_explicit(&route,memory_order_acquire)->glLinkProgram(program); }
++void * __wrap_glMapBufferRange(GLenum target, GLintptr offset, GLsizeiptr length, GLbitfield access) { return atomic_load_explicit(&route,memory_order_acquire)->glMapBufferRange(target, offset, length, access); }
++void __wrap_glPixelStorei(GLenum pname, GLint param) { atomic_load_explicit(&route,memory_order_acquire)->glPixelStorei(pname, param); }
++void __wrap_glPolygonOffset(GLfloat factor, GLfloat units) { atomic_load_explicit(&route,memory_order_acquire)->glPolygonOffset(factor, units); }
++void __wrap_glProgramBinary(GLuint program, GLenum binaryFormat, const void *binary, GLsizei length) { atomic_load_explicit(&route,memory_order_acquire)->glProgramBinary(program, binaryFormat, binary, length); }
++void __wrap_glProgramParameteri(GLuint program, GLenum pname, GLint value) { atomic_load_explicit(&route,memory_order_acquire)->glProgramParameteri(program, pname, value); }
++void __wrap_glReadBuffer(GLenum src) { atomic_load_explicit(&route,memory_order_acquire)->glReadBuffer(src); }
++void __wrap_glReadPixels(GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, void *pixels) { atomic_load_explicit(&route,memory_order_acquire)->glReadPixels(x, y, width, height, format, type, pixels); }
++void __wrap_glSamplerParameterf(GLuint sampler, GLenum pname, GLfloat param) { atomic_load_explicit(&route,memory_order_acquire)->glSamplerParameterf(sampler, pname, param); }
++void __wrap_glSamplerParameterfv(GLuint sampler, GLenum pname, const GLfloat *param) { atomic_load_explicit(&route,memory_order_acquire)->glSamplerParameterfv(sampler, pname, param); }
++void __wrap_glSamplerParameteri(GLuint sampler, GLenum pname, GLint param) { atomic_load_explicit(&route,memory_order_acquire)->glSamplerParameteri(sampler, pname, param); }
++void __wrap_glScissor(GLint x, GLint y, GLsizei width, GLsizei height) { atomic_load_explicit(&route,memory_order_acquire)->glScissor(x, y, width, height); }
++void __wrap_glShaderSource(GLuint shader, GLsizei count, const GLchar *const*string, const GLint *length) { atomic_load_explicit(&route,memory_order_acquire)->glShaderSource(shader, count, string, length); }
++void __wrap_glStencilFuncSeparate(GLenum face, GLenum func, GLint ref, GLuint mask) { atomic_load_explicit(&route,memory_order_acquire)->glStencilFuncSeparate(face, func, ref, mask); }
++void __wrap_glStencilMask(GLuint mask) { atomic_load_explicit(&route,memory_order_acquire)->glStencilMask(mask); }
++void __wrap_glStencilOpSeparate(GLenum face, GLenum sfail, GLenum dpfail, GLenum dppass) { atomic_load_explicit(&route,memory_order_acquire)->glStencilOpSeparate(face, sfail, dpfail, dppass); }
++void __wrap_glTexImage2D(GLenum target, GLint level, GLint internalformat, GLsizei width, GLsizei height, GLint border, GLenum format, GLenum type, const void *pixels) { atomic_load_explicit(&route,memory_order_acquire)->glTexImage2D(target, level, internalformat, width, height, border, format, type, pixels); }
++void __wrap_glTexParameteri(GLenum target, GLenum pname, GLint param) { atomic_load_explicit(&route,memory_order_acquire)->glTexParameteri(target, pname, param); }
++void __wrap_glTexStorage2D(GLenum target, GLsizei levels, GLenum internalformat, GLsizei width, GLsizei height) { atomic_load_explicit(&route,memory_order_acquire)->glTexStorage2D(target, levels, internalformat, width, height); }
++void __wrap_glTexStorage3D(GLenum target, GLsizei levels, GLenum internalformat, GLsizei width, GLsizei height, GLsizei depth) { atomic_load_explicit(&route,memory_order_acquire)->glTexStorage3D(target, levels, internalformat, width, height, depth); }
++void __wrap_glTexSubImage2D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLsizei width, GLsizei height, GLenum format, GLenum type, const void *pixels) { atomic_load_explicit(&route,memory_order_acquire)->glTexSubImage2D(target, level, xoffset, yoffset, width, height, format, type, pixels); }
++void __wrap_glTexSubImage3D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLint zoffset, GLsizei width, GLsizei height, GLsizei depth, GLenum format, GLenum type, const void *pixels) { atomic_load_explicit(&route,memory_order_acquire)->glTexSubImage3D(target, level, xoffset, yoffset, zoffset, width, height, depth, format, type, pixels); }
++void __wrap_glUniform1f(GLint location, GLfloat v0) { atomic_load_explicit(&route,memory_order_acquire)->glUniform1f(location, v0); }
++void __wrap_glUniform1i(GLint location, GLint v0) { atomic_load_explicit(&route,memory_order_acquire)->glUniform1i(location, v0); }
++void __wrap_glUniform1iv(GLint location, GLsizei count, const GLint *value) { atomic_load_explicit(&route,memory_order_acquire)->glUniform1iv(location, count, value); }
++void __wrap_glUniform2f(GLint location, GLfloat v0, GLfloat v1) { atomic_load_explicit(&route,memory_order_acquire)->glUniform2f(location, v0, v1); }
++void __wrap_glUniform4f(GLint location, GLfloat v0, GLfloat v1, GLfloat v2, GLfloat v3) { atomic_load_explicit(&route,memory_order_acquire)->glUniform4f(location, v0, v1, v2, v3); }
++void __wrap_glUniform4fv(GLint location, GLsizei count, const GLfloat *value) { atomic_load_explicit(&route,memory_order_acquire)->glUniform4fv(location, count, value); }
++void __wrap_glUniform4iv(GLint location, GLsizei count, const GLint *value) { atomic_load_explicit(&route,memory_order_acquire)->glUniform4iv(location, count, value); }
++void __wrap_glUniformMatrix4fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) { atomic_load_explicit(&route,memory_order_acquire)->glUniformMatrix4fv(location, count, transpose, value); }
++GLboolean __wrap_glUnmapBuffer(GLenum target) { return atomic_load_explicit(&route,memory_order_acquire)->glUnmapBuffer(target); }
++void __wrap_glUseProgram(GLuint program) { atomic_load_explicit(&route,memory_order_acquire)->glUseProgram(program); }
++void __wrap_glVertexAttrib4f(GLuint index, GLfloat x, GLfloat y, GLfloat z, GLfloat w) { atomic_load_explicit(&route,memory_order_acquire)->glVertexAttrib4f(index, x, y, z, w); }
++void __wrap_glVertexAttribDivisor(GLuint index, GLuint divisor) { atomic_load_explicit(&route,memory_order_acquire)->glVertexAttribDivisor(index, divisor); }
++void __wrap_glVertexAttribPointer(GLuint index, GLint size, GLenum type, GLboolean normalized, GLsizei stride, const void *pointer) { atomic_load_explicit(&route,memory_order_acquire)->glVertexAttribPointer(index, size, type, normalized, stride, pointer); }
++void __wrap_glViewport(GLint x, GLint y, GLsizei width, GLsizei height) { atomic_load_explicit(&route,memory_order_acquire)->glViewport(x, y, width, height); }
++
++#ifndef DS2_BACKEND_TEST
++JNIEXPORT void JNICALL Java_io_github_ds2port_GameActivity_nativeBackend(JNIEnv *env, jobject activity, jint mode) {
++    (void)env; (void)activity;
++    atomic_store(&requested,mode==1);
++}
++JNIEXPORT jint JNICALL Java_io_github_ds2port_GameActivity_nativeBackendState(JNIEnv *env, jobject activity) {
++    (void)env; (void)activity;
++    return atomic_load(&verified_backend);
++}
++#endif
++void ds2_backend_verified(int status) { atomic_store(&verified_backend,status); }
++int ds2_wants_private_vk(void) {return atomic_load(&requested);}
++int ds2_using_private_vk(void) {return atomic_load(&route)==&vk;}
++void ds2_use_system(void) {atomic_store(&route,&system_driver);}
++const char *ds2_private_display(EGLDisplay *out) {
++    /* Keep ANGLE resident for TLS destructors. All driver changes precede game GL resource creation. */
++    if(!private_library)private_library=dlopen("libds2angle.so",RTLD_NOW|RTLD_LOCAL);
++    if(!private_library)return "load";
++    lookup=(__typeof__(lookup))dlsym(private_library,"ds2_angle_proc");
++    if(!lookup)return "resolver";
++    PFNEGLGETPLATFORMDISPLAYEXTPROC platform=(PFNEGLGETPLATFORMDISPLAYEXTPROC)lookup("eglGetPlatformDisplayEXT");
++    if(!platform)return "platform";
++    if (!(vk.eglChooseConfig = (__typeof__(&eglChooseConfig))lookup("eglChooseConfig"))) return "eglChooseConfig";
++    if (!(vk.eglCreateContext = (__typeof__(&eglCreateContext))lookup("eglCreateContext"))) return "eglCreateContext";
++    if (!(vk.eglCreatePbufferSurface = (__typeof__(&eglCreatePbufferSurface))lookup("eglCreatePbufferSurface"))) return "eglCreatePbufferSurface";
++    if (!(vk.eglCreateWindowSurface = (__typeof__(&eglCreateWindowSurface))lookup("eglCreateWindowSurface"))) return "eglCreateWindowSurface";
++    if (!(vk.eglDestroyContext = (__typeof__(&eglDestroyContext))lookup("eglDestroyContext"))) return "eglDestroyContext";
++    if (!(vk.eglDestroySurface = (__typeof__(&eglDestroySurface))lookup("eglDestroySurface"))) return "eglDestroySurface";
++    if (!(vk.eglGetConfigAttrib = (__typeof__(&eglGetConfigAttrib))lookup("eglGetConfigAttrib"))) return "eglGetConfigAttrib";
++    if (!(vk.eglGetCurrentContext = (__typeof__(&eglGetCurrentContext))lookup("eglGetCurrentContext"))) return "eglGetCurrentContext";
++    if (!(vk.eglGetDisplay = (__typeof__(&eglGetDisplay))lookup("eglGetDisplay"))) return "eglGetDisplay";
++    if (!(vk.eglGetError = (__typeof__(&eglGetError))lookup("eglGetError"))) return "eglGetError";
++    if (!(vk.eglGetProcAddress = (__typeof__(&eglGetProcAddress))lookup("eglGetProcAddress"))) return "eglGetProcAddress";
++    if (!(vk.eglInitialize = (__typeof__(&eglInitialize))lookup("eglInitialize"))) return "eglInitialize";
++    if (!(vk.eglMakeCurrent = (__typeof__(&eglMakeCurrent))lookup("eglMakeCurrent"))) return "eglMakeCurrent";
++    if (!(vk.eglQuerySurface = (__typeof__(&eglQuerySurface))lookup("eglQuerySurface"))) return "eglQuerySurface";
++    if (!(vk.eglReleaseThread = (__typeof__(&eglReleaseThread))lookup("eglReleaseThread"))) return "eglReleaseThread";
++    if (!(vk.eglSwapBuffers = (__typeof__(&eglSwapBuffers))lookup("eglSwapBuffers"))) return "eglSwapBuffers";
++    if (!(vk.eglSwapInterval = (__typeof__(&eglSwapInterval))lookup("eglSwapInterval"))) return "eglSwapInterval";
++    if (!(vk.eglTerminate = (__typeof__(&eglTerminate))lookup("eglTerminate"))) return "eglTerminate";
++    if (!(vk.glActiveTexture = (__typeof__(&glActiveTexture))lookup("glActiveTexture"))) return "glActiveTexture";
++    if (!(vk.glAttachShader = (__typeof__(&glAttachShader))lookup("glAttachShader"))) return "glAttachShader";
++    if (!(vk.glBeginQuery = (__typeof__(&glBeginQuery))lookup("glBeginQuery"))) return "glBeginQuery";
++    if (!(vk.glBindAttribLocation = (__typeof__(&glBindAttribLocation))lookup("glBindAttribLocation"))) return "glBindAttribLocation";
++    if (!(vk.glBindBuffer = (__typeof__(&glBindBuffer))lookup("glBindBuffer"))) return "glBindBuffer";
++    if (!(vk.glBindFramebuffer = (__typeof__(&glBindFramebuffer))lookup("glBindFramebuffer"))) return "glBindFramebuffer";
++    if (!(vk.glBindSampler = (__typeof__(&glBindSampler))lookup("glBindSampler"))) return "glBindSampler";
++    if (!(vk.glBindTexture = (__typeof__(&glBindTexture))lookup("glBindTexture"))) return "glBindTexture";
++    if (!(vk.glBindVertexArray = (__typeof__(&glBindVertexArray))lookup("glBindVertexArray"))) return "glBindVertexArray";
++    if (!(vk.glBlendColor = (__typeof__(&glBlendColor))lookup("glBlendColor"))) return "glBlendColor";
++    if (!(vk.glBlendEquationSeparate = (__typeof__(&glBlendEquationSeparate))lookup("glBlendEquationSeparate"))) return "glBlendEquationSeparate";
++    if (!(vk.glBlendFuncSeparate = (__typeof__(&glBlendFuncSeparate))lookup("glBlendFuncSeparate"))) return "glBlendFuncSeparate";
++    if (!(vk.glBlitFramebuffer = (__typeof__(&glBlitFramebuffer))lookup("glBlitFramebuffer"))) return "glBlitFramebuffer";
++    if (!(vk.glBufferData = (__typeof__(&glBufferData))lookup("glBufferData"))) return "glBufferData";
++    if (!(vk.glBufferSubData = (__typeof__(&glBufferSubData))lookup("glBufferSubData"))) return "glBufferSubData";
++    if (!(vk.glCheckFramebufferStatus = (__typeof__(&glCheckFramebufferStatus))lookup("glCheckFramebufferStatus"))) return "glCheckFramebufferStatus";
++    if (!(vk.glClear = (__typeof__(&glClear))lookup("glClear"))) return "glClear";
++    if (!(vk.glClearColor = (__typeof__(&glClearColor))lookup("glClearColor"))) return "glClearColor";
++    if (!(vk.glClearDepthf = (__typeof__(&glClearDepthf))lookup("glClearDepthf"))) return "glClearDepthf";
++    if (!(vk.glClearStencil = (__typeof__(&glClearStencil))lookup("glClearStencil"))) return "glClearStencil";
++    if (!(vk.glClientWaitSync = (__typeof__(&glClientWaitSync))lookup("glClientWaitSync"))) return "glClientWaitSync";
++    if (!(vk.glColorMask = (__typeof__(&glColorMask))lookup("glColorMask"))) return "glColorMask";
++    if (!(vk.glColorMaski = (__typeof__(&glColorMaski))lookup("glColorMaski"))) return "glColorMaski";
++    if (!(vk.glCompileShader = (__typeof__(&glCompileShader))lookup("glCompileShader"))) return "glCompileShader";
++    if (!(vk.glCompressedTexSubImage2D = (__typeof__(&glCompressedTexSubImage2D))lookup("glCompressedTexSubImage2D"))) return "glCompressedTexSubImage2D";
++    if (!(vk.glCopyBufferSubData = (__typeof__(&glCopyBufferSubData))lookup("glCopyBufferSubData"))) return "glCopyBufferSubData";
++    if (!(vk.glCreateProgram = (__typeof__(&glCreateProgram))lookup("glCreateProgram"))) return "glCreateProgram";
++    if (!(vk.glCreateShader = (__typeof__(&glCreateShader))lookup("glCreateShader"))) return "glCreateShader";
++    if (!(vk.glCullFace = (__typeof__(&glCullFace))lookup("glCullFace"))) return "glCullFace";
++    if (!(vk.glDeleteBuffers = (__typeof__(&glDeleteBuffers))lookup("glDeleteBuffers"))) return "glDeleteBuffers";
++    if (!(vk.glDeleteFramebuffers = (__typeof__(&glDeleteFramebuffers))lookup("glDeleteFramebuffers"))) return "glDeleteFramebuffers";
++    if (!(vk.glDeleteProgram = (__typeof__(&glDeleteProgram))lookup("glDeleteProgram"))) return "glDeleteProgram";
++    if (!(vk.glDeleteQueries = (__typeof__(&glDeleteQueries))lookup("glDeleteQueries"))) return "glDeleteQueries";
++    if (!(vk.glDeleteSamplers = (__typeof__(&glDeleteSamplers))lookup("glDeleteSamplers"))) return "glDeleteSamplers";
++    if (!(vk.glDeleteShader = (__typeof__(&glDeleteShader))lookup("glDeleteShader"))) return "glDeleteShader";
++    if (!(vk.glDeleteSync = (__typeof__(&glDeleteSync))lookup("glDeleteSync"))) return "glDeleteSync";
++    if (!(vk.glDeleteTextures = (__typeof__(&glDeleteTextures))lookup("glDeleteTextures"))) return "glDeleteTextures";
++    if (!(vk.glDeleteVertexArrays = (__typeof__(&glDeleteVertexArrays))lookup("glDeleteVertexArrays"))) return "glDeleteVertexArrays";
++    if (!(vk.glDepthFunc = (__typeof__(&glDepthFunc))lookup("glDepthFunc"))) return "glDepthFunc";
++    if (!(vk.glDepthMask = (__typeof__(&glDepthMask))lookup("glDepthMask"))) return "glDepthMask";
++    if (!(vk.glDepthRangef = (__typeof__(&glDepthRangef))lookup("glDepthRangef"))) return "glDepthRangef";
++    if (!(vk.glDisable = (__typeof__(&glDisable))lookup("glDisable"))) return "glDisable";
++    if (!(vk.glDisableVertexAttribArray = (__typeof__(&glDisableVertexAttribArray))lookup("glDisableVertexAttribArray"))) return "glDisableVertexAttribArray";
++    if (!(vk.glDrawArrays = (__typeof__(&glDrawArrays))lookup("glDrawArrays"))) return "glDrawArrays";
++    if (!(vk.glDrawArraysInstanced = (__typeof__(&glDrawArraysInstanced))lookup("glDrawArraysInstanced"))) return "glDrawArraysInstanced";
++    if (!(vk.glDrawBuffers = (__typeof__(&glDrawBuffers))lookup("glDrawBuffers"))) return "glDrawBuffers";
++    if (!(vk.glDrawElements = (__typeof__(&glDrawElements))lookup("glDrawElements"))) return "glDrawElements";
++    if (!(vk.glDrawElementsBaseVertex = (__typeof__(&glDrawElementsBaseVertex))lookup("glDrawElementsBaseVertex"))) return "glDrawElementsBaseVertex";
++    if (!(vk.glDrawElementsInstancedBaseVertex = (__typeof__(&glDrawElementsInstancedBaseVertex))lookup("glDrawElementsInstancedBaseVertex"))) return "glDrawElementsInstancedBaseVertex";
++    if (!(vk.glDrawRangeElementsBaseVertex = (__typeof__(&glDrawRangeElementsBaseVertex))lookup("glDrawRangeElementsBaseVertex"))) return "glDrawRangeElementsBaseVertex";
++    if (!(vk.glEnable = (__typeof__(&glEnable))lookup("glEnable"))) return "glEnable";
++    if (!(vk.glEnableVertexAttribArray = (__typeof__(&glEnableVertexAttribArray))lookup("glEnableVertexAttribArray"))) return "glEnableVertexAttribArray";
++    if (!(vk.glEndQuery = (__typeof__(&glEndQuery))lookup("glEndQuery"))) return "glEndQuery";
++    if (!(vk.glFenceSync = (__typeof__(&glFenceSync))lookup("glFenceSync"))) return "glFenceSync";
++    if (!(vk.glFlush = (__typeof__(&glFlush))lookup("glFlush"))) return "glFlush";
++    if (!(vk.glFramebufferTexture2D = (__typeof__(&glFramebufferTexture2D))lookup("glFramebufferTexture2D"))) return "glFramebufferTexture2D";
++    if (!(vk.glFramebufferTextureLayer = (__typeof__(&glFramebufferTextureLayer))lookup("glFramebufferTextureLayer"))) return "glFramebufferTextureLayer";
++    if (!(vk.glFrontFace = (__typeof__(&glFrontFace))lookup("glFrontFace"))) return "glFrontFace";
++    if (!(vk.glGenBuffers = (__typeof__(&glGenBuffers))lookup("glGenBuffers"))) return "glGenBuffers";
++    if (!(vk.glGenFramebuffers = (__typeof__(&glGenFramebuffers))lookup("glGenFramebuffers"))) return "glGenFramebuffers";
++    if (!(vk.glGenQueries = (__typeof__(&glGenQueries))lookup("glGenQueries"))) return "glGenQueries";
++    if (!(vk.glGenSamplers = (__typeof__(&glGenSamplers))lookup("glGenSamplers"))) return "glGenSamplers";
++    if (!(vk.glGenTextures = (__typeof__(&glGenTextures))lookup("glGenTextures"))) return "glGenTextures";
++    if (!(vk.glGenVertexArrays = (__typeof__(&glGenVertexArrays))lookup("glGenVertexArrays"))) return "glGenVertexArrays";
++    if (!(vk.glGenerateMipmap = (__typeof__(&glGenerateMipmap))lookup("glGenerateMipmap"))) return "glGenerateMipmap";
++    if (!(vk.glGetBooleanv = (__typeof__(&glGetBooleanv))lookup("glGetBooleanv"))) return "glGetBooleanv";
++    if (!(vk.glGetError = (__typeof__(&glGetError))lookup("glGetError"))) return "glGetError";
++    if (!(vk.glGetFloatv = (__typeof__(&glGetFloatv))lookup("glGetFloatv"))) return "glGetFloatv";
++    if (!(vk.glGetIntegerv = (__typeof__(&glGetIntegerv))lookup("glGetIntegerv"))) return "glGetIntegerv";
++    if (!(vk.glGetProgramBinary = (__typeof__(&glGetProgramBinary))lookup("glGetProgramBinary"))) return "glGetProgramBinary";
++    if (!(vk.glGetProgramInfoLog = (__typeof__(&glGetProgramInfoLog))lookup("glGetProgramInfoLog"))) return "glGetProgramInfoLog";
++    if (!(vk.glGetProgramiv = (__typeof__(&glGetProgramiv))lookup("glGetProgramiv"))) return "glGetProgramiv";
++    if (!(vk.glGetQueryObjectuiv = (__typeof__(&glGetQueryObjectuiv))lookup("glGetQueryObjectuiv"))) return "glGetQueryObjectuiv";
++    if (!(vk.glGetQueryiv = (__typeof__(&glGetQueryiv))lookup("glGetQueryiv"))) return "glGetQueryiv";
++    if (!(vk.glGetShaderInfoLog = (__typeof__(&glGetShaderInfoLog))lookup("glGetShaderInfoLog"))) return "glGetShaderInfoLog";
++    if (!(vk.glGetShaderSource = (__typeof__(&glGetShaderSource))lookup("glGetShaderSource"))) return "glGetShaderSource";
++    if (!(vk.glGetShaderiv = (__typeof__(&glGetShaderiv))lookup("glGetShaderiv"))) return "glGetShaderiv";
++    if (!(vk.glGetString = (__typeof__(&glGetString))lookup("glGetString"))) return "glGetString";
++    if (!(vk.glGetUniformLocation = (__typeof__(&glGetUniformLocation))lookup("glGetUniformLocation"))) return "glGetUniformLocation";
++    if (!(vk.glGetUniformfv = (__typeof__(&glGetUniformfv))lookup("glGetUniformfv"))) return "glGetUniformfv";
++    if (!(vk.glGetUniformiv = (__typeof__(&glGetUniformiv))lookup("glGetUniformiv"))) return "glGetUniformiv";
++    if (!(vk.glIsEnabled = (__typeof__(&glIsEnabled))lookup("glIsEnabled"))) return "glIsEnabled";
++    if (!(vk.glLinkProgram = (__typeof__(&glLinkProgram))lookup("glLinkProgram"))) return "glLinkProgram";
++    if (!(vk.glMapBufferRange = (__typeof__(&glMapBufferRange))lookup("glMapBufferRange"))) return "glMapBufferRange";
++    if (!(vk.glPixelStorei = (__typeof__(&glPixelStorei))lookup("glPixelStorei"))) return "glPixelStorei";
++    if (!(vk.glPolygonOffset = (__typeof__(&glPolygonOffset))lookup("glPolygonOffset"))) return "glPolygonOffset";
++    if (!(vk.glProgramBinary = (__typeof__(&glProgramBinary))lookup("glProgramBinary"))) return "glProgramBinary";
++    if (!(vk.glProgramParameteri = (__typeof__(&glProgramParameteri))lookup("glProgramParameteri"))) return "glProgramParameteri";
++    if (!(vk.glReadBuffer = (__typeof__(&glReadBuffer))lookup("glReadBuffer"))) return "glReadBuffer";
++    if (!(vk.glReadPixels = (__typeof__(&glReadPixels))lookup("glReadPixels"))) return "glReadPixels";
++    if (!(vk.glSamplerParameterf = (__typeof__(&glSamplerParameterf))lookup("glSamplerParameterf"))) return "glSamplerParameterf";
++    if (!(vk.glSamplerParameterfv = (__typeof__(&glSamplerParameterfv))lookup("glSamplerParameterfv"))) return "glSamplerParameterfv";
++    if (!(vk.glSamplerParameteri = (__typeof__(&glSamplerParameteri))lookup("glSamplerParameteri"))) return "glSamplerParameteri";
++    if (!(vk.glScissor = (__typeof__(&glScissor))lookup("glScissor"))) return "glScissor";
++    if (!(vk.glShaderSource = (__typeof__(&glShaderSource))lookup("glShaderSource"))) return "glShaderSource";
++    if (!(vk.glStencilFuncSeparate = (__typeof__(&glStencilFuncSeparate))lookup("glStencilFuncSeparate"))) return "glStencilFuncSeparate";
++    if (!(vk.glStencilMask = (__typeof__(&glStencilMask))lookup("glStencilMask"))) return "glStencilMask";
++    if (!(vk.glStencilOpSeparate = (__typeof__(&glStencilOpSeparate))lookup("glStencilOpSeparate"))) return "glStencilOpSeparate";
++    if (!(vk.glTexImage2D = (__typeof__(&glTexImage2D))lookup("glTexImage2D"))) return "glTexImage2D";
++    if (!(vk.glTexParameteri = (__typeof__(&glTexParameteri))lookup("glTexParameteri"))) return "glTexParameteri";
++    if (!(vk.glTexStorage2D = (__typeof__(&glTexStorage2D))lookup("glTexStorage2D"))) return "glTexStorage2D";
++    if (!(vk.glTexStorage3D = (__typeof__(&glTexStorage3D))lookup("glTexStorage3D"))) return "glTexStorage3D";
++    if (!(vk.glTexSubImage2D = (__typeof__(&glTexSubImage2D))lookup("glTexSubImage2D"))) return "glTexSubImage2D";
++    if (!(vk.glTexSubImage3D = (__typeof__(&glTexSubImage3D))lookup("glTexSubImage3D"))) return "glTexSubImage3D";
++    if (!(vk.glUniform1f = (__typeof__(&glUniform1f))lookup("glUniform1f"))) return "glUniform1f";
++    if (!(vk.glUniform1i = (__typeof__(&glUniform1i))lookup("glUniform1i"))) return "glUniform1i";
++    if (!(vk.glUniform1iv = (__typeof__(&glUniform1iv))lookup("glUniform1iv"))) return "glUniform1iv";
++    if (!(vk.glUniform2f = (__typeof__(&glUniform2f))lookup("glUniform2f"))) return "glUniform2f";
++    if (!(vk.glUniform4f = (__typeof__(&glUniform4f))lookup("glUniform4f"))) return "glUniform4f";
++    if (!(vk.glUniform4fv = (__typeof__(&glUniform4fv))lookup("glUniform4fv"))) return "glUniform4fv";
++    if (!(vk.glUniform4iv = (__typeof__(&glUniform4iv))lookup("glUniform4iv"))) return "glUniform4iv";
++    if (!(vk.glUniformMatrix4fv = (__typeof__(&glUniformMatrix4fv))lookup("glUniformMatrix4fv"))) return "glUniformMatrix4fv";
++    if (!(vk.glUnmapBuffer = (__typeof__(&glUnmapBuffer))lookup("glUnmapBuffer"))) return "glUnmapBuffer";
++    if (!(vk.glUseProgram = (__typeof__(&glUseProgram))lookup("glUseProgram"))) return "glUseProgram";
++    if (!(vk.glVertexAttrib4f = (__typeof__(&glVertexAttrib4f))lookup("glVertexAttrib4f"))) return "glVertexAttrib4f";
++    if (!(vk.glVertexAttribDivisor = (__typeof__(&glVertexAttribDivisor))lookup("glVertexAttribDivisor"))) return "glVertexAttribDivisor";
++    if (!(vk.glVertexAttribPointer = (__typeof__(&glVertexAttribPointer))lookup("glVertexAttribPointer"))) return "glVertexAttribPointer";
++    if (!(vk.glViewport = (__typeof__(&glViewport))lookup("glViewport"))) return "glViewport";
++    /* EGL_PLATFORM_ANGLE_TYPE_ANGLE, EGL_PLATFORM_ANGLE_TYPE_VULKAN_ANGLE */
++    const EGLint attrs[]={0x3203,0x3450,EGL_NONE};
++    *out=platform(0x3202,EGL_DEFAULT_DISPLAY,attrs);
++    if(*out==EGL_NO_DISPLAY)return "display";
++    atomic_store(&route,&vk);
++    return NULL;
++}
++static int ds2_has_ext(const char *s,const char *token) {
++    const size_t length=strlen(token);
++    if(!s)return 0;
++    for(const char *p=s;(p=strstr(p,token));p+=length)
++        if((s==p||p[-1]==' ')&&(!p[length]||p[length]==' '))return 1;
++    return 0;
++}
++const char *ds2_private_limits(void) {
++    const char *s=(const char *)vk.glGetString(GL_RENDERER);
++    if(!s||!strstr(s,"ANGLE")||!strstr(s,"Vulkan"))return "renderer";
++    GLint major=0,minor=0;
++    vk.glGetIntegerv(GL_MAJOR_VERSION,&major);
++    vk.glGetIntegerv(GL_MINOR_VERSION,&minor);
++    if(major>3||(major==3&&minor>=2))return NULL;
++    if(major!=3||minor<1)return "es31";
++    /* ES 3.1 APK drivers can expose all four required ES 3.2 operations as extensions.
++     * Bind their extension names so ANGLE validates the actual supported features. */
++    const char *ext=(const char *)vk.glGetString(GL_EXTENSIONS);
++#define DS2_ALIAS(F,S) do { if(!(vk.F=(__typeof__(vk.F))lookup(#F S)))return #F S; }while(0)
++#define DS2_BASE(S) do { DS2_ALIAS(glDrawElementsBaseVertex,S); DS2_ALIAS(glDrawRangeElementsBaseVertex,S); DS2_ALIAS(glDrawElementsInstancedBaseVertex,S); }while(0)
++    if(ds2_has_ext(ext,"GL_OES_draw_elements_base_vertex")) DS2_BASE("OES");
++    else if(ds2_has_ext(ext,"GL_EXT_draw_elements_base_vertex")) DS2_BASE("EXT");
++    else return "base-vertex";
++    if(ds2_has_ext(ext,"GL_OES_draw_buffers_indexed")) DS2_ALIAS(glColorMaski,"OES");
++    else if(ds2_has_ext(ext,"GL_EXT_draw_buffers_indexed")) DS2_ALIAS(glColorMaski,"EXT");
++    else return "draw-buffers-indexed";
++#undef DS2_ALIAS
++#undef DS2_BASE
++    return NULL;
++}
+diff --git a/ds2_draw_lab.inc b/ds2_draw_lab.inc
+new file mode 100644
+--- /dev/null
++++ b/ds2_draw_lab.inc
+@@ -0,0 +1,21 @@
++/* A single non-instanced stream with a verified vertex interval can be
++ * read directly out of a private slice. No changes to index memory, VAO
++ * accounting, UP draws, the existing sparse path, or sibling streams. */
++extern int ds2_lab_direct_enabled;
++extern int ds2_lab_try_draw(d3d_buffer *b,uint32_t lo,uint32_t len,GLuint *vbo,uint32_t *at);
++static int ds2_draw_slice(d3d_device *d,const uint32_t ends[16],uint32_t first,uint32_t last,
++                          uint32_t base,int indexed,int32_t *draw_base,GLuint *vbo,uint32_t *at) {
++    int s=-1;
++    for (int i=0;i<16;i++) if (ends[i]) { if (s!=-1) return 0; s=i; }
++    if (s<0) return 0;
++    d3d_buffer *b=(d3d_buffer *)d->st.streams[s];
++    if (!b || b->dirty_pages || b->dirty_lo>=b->dirty_hi) return 0;
++    int32_t rebased;
++    uint32_t lo,len;
++    if (!draw_rebase(base,first,indexed,&rebased) ||
++        !draw_stream_range(b->size,d->st.stream_offset[s],d->st.stream_stride[s],
++            ends[s],first,last,&lo,&len)) return 0;
++    if (!ds2_lab_try_draw(b,lo,len,vbo,at)) return 0;
++    *draw_base=rebased;
++    return 1;
++}
+diff --git a/ds2_egl_start.inc b/ds2_egl_start.inc
+new file mode 100644
+--- /dev/null
++++ b/ds2_egl_start.inc
+@@ -0,0 +1,119 @@
++/* Runs on the render thread before the first game GL allocations. Never switch a live context. */
++extern int ds2_wants_private_vk(void);
++extern void ds2_backend_verified(int status);
++extern void ds2_use_system(void);
++extern int ds2_using_private_vk(void);
++extern const char *ds2_private_display(EGLDisplay *);
++extern const char *ds2_private_limits(void);
++static const char *ds2_angle_pixel_check(void)
++{
++    static const char *const vs="#version 310 es\nvoid main(){vec2 a=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(2.0*a-1.0,0.0,1.0);}";
++    static const char *const fs="#version 310 es\nprecision highp float;layout(location=0) out vec4 c;void main(){c=vec4(0.25,0.75,0.5,1.0);}";
++    const char *bad="probe-alloc";
++    GLuint v=glCreateShader(GL_VERTEX_SHADER), f=glCreateShader(GL_FRAGMENT_SHADER), p=glCreateProgram();
++    GLint ok=0;
++    if(v&&f&&p) {
++        glShaderSource(v,1,&vs,NULL); glCompileShader(v);
++        glShaderSource(f,1,&fs,NULL); glCompileShader(f);
++        glAttachShader(p,v); glAttachShader(p,f); glLinkProgram(p);
++        glGetProgramiv(p,GL_LINK_STATUS,&ok);
++        bad="probe-link";
++        if(ok){
++            GLubyte rgb[4]={0};
++            glUseProgram(p); glViewport(0,0,16,16); glDrawArrays(GL_TRIANGLES,0,3);
++            glReadPixels(4,6,1,1,GL_RGBA,GL_UNSIGNED_BYTE,rgb);
++            glUseProgram(0);
++            bad=(glGetError()==GL_NO_ERROR && rgb[0]>=61 && rgb[0]<=67 && rgb[1]>=188 && rgb[1]<=194 &&
++                 rgb[2]>=124 && rgb[2]<=131 && rgb[3]>=252) ? NULL : "probe-pixel";
++        }
++    }
++    if(p)glDeleteProgram(p);
++    if(v)glDeleteShader(v);
++    if(f)glDeleteShader(f);
++    return bad;
++}
++static void ds2_discard_backend(void)
++{
++    if(egl_display!=EGL_NO_DISPLAY){
++        if(egl_context!=EGL_NO_CONTEXT)eglMakeCurrent(egl_display,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);
++        if(egl_surface!=EGL_NO_SURFACE)eglDestroySurface(egl_display,egl_surface);
++        if(egl_pbuffer!=EGL_NO_SURFACE&&egl_surface!=egl_pbuffer)eglDestroySurface(egl_display,egl_pbuffer);
++        if(egl_context!=EGL_NO_CONTEXT)eglDestroyContext(egl_display,egl_context);
++        eglTerminate(egl_display);
++    }
++    if(ds2_using_private_vk()) eglReleaseThread();
++    egl_display=EGL_NO_DISPLAY; egl_context=EGL_NO_CONTEXT; egl_config=0;
++    egl_surface=egl_pbuffer=EGL_NO_SURFACE;
++    ds2_use_system();
++}
++static const char *ds2_open_driver(void *window,int use_vk)
++{
++    const char *bad=NULL;
++    if(use_vk){
++        bad=ds2_private_display(&egl_display);
++        if(bad)return bad;
++    }else egl_display=eglGetDisplay(EGL_DEFAULT_DISPLAY);
++    if(egl_display==EGL_NO_DISPLAY||!eglInitialize(egl_display,NULL,NULL))return "initialize";
++    const EGLint attrs[] = {
++        EGL_SURFACE_TYPE, window_mode ? EGL_WINDOW_BIT | EGL_PBUFFER_BIT : EGL_PBUFFER_BIT,
++        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT_KHR,
++        EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
++        EGL_DEPTH_SIZE, 0, EGL_STENCIL_SIZE, 0, EGL_NONE };
++    EGLint n=0;
++    if(!eglChooseConfig(egl_display,attrs,&egl_config,1,&n)||!n)return "config";
++    EGLint ctx_attrs[]={EGL_CONTEXT_CLIENT_VERSION,3,EGL_CONTEXT_MINOR_VERSION_KHR,2,EGL_NONE};
++    egl_context=eglCreateContext(egl_display,egl_config,EGL_NO_CONTEXT,ctx_attrs);
++    if(use_vk&&egl_context==EGL_NO_CONTEXT){
++        (void)eglGetError();ctx_attrs[3]=1;
++        egl_context=eglCreateContext(egl_display,egl_config,EGL_NO_CONTEXT,ctx_attrs);
++    }
++    if(egl_context==EGL_NO_CONTEXT)return "context";
++    const EGLint pb[]={EGL_WIDTH,16,EGL_HEIGHT,16,EGL_NONE};
++    if(use_vk){
++        /* Exercise required shader and draw paths before connecting to the Android window. */
++        egl_pbuffer=eglCreatePbufferSurface(egl_display,egl_config,pb);
++        if(egl_pbuffer==EGL_NO_SURFACE||!eglMakeCurrent(egl_display,egl_pbuffer,egl_pbuffer,egl_context))return "pbuffer";
++        bad=ds2_private_limits();
++        if(!bad)bad=ds2_angle_pixel_check();
++        if(bad)return bad;
++    }
++    if(window_mode){
++        egl_surface=eglCreateWindowSurface(egl_display,egl_config,(EGLNativeWindowType)window,NULL);
++        if(!use_vk)egl_pbuffer=eglCreatePbufferSurface(egl_display,egl_config,pb);
++    }else if(use_vk){
++        egl_surface=egl_pbuffer;
++        egl_pbuffer=EGL_NO_SURFACE;
++    }else egl_surface=eglCreatePbufferSurface(egl_display,egl_config,pb);
++    if(egl_surface==EGL_NO_SURFACE||!eglMakeCurrent(egl_display,egl_surface,egl_surface,egl_context))return "surface";
++    if(use_vk&&window_mode){
++        EGLint w=0,h=0;
++        if(!eglQuerySurface(egl_display,egl_surface,EGL_WIDTH,&w)||!eglQuerySurface(egl_display,egl_surface,EGL_HEIGHT,&h)||w<=0||h<=0)return "size";
++        glViewport(0,0,w,h);glScissor(0,0,w,h);
++    }
++    return NULL;
++}
++static int ds2_start_backend(void *window)
++{
++    const int want=ds2_wants_private_vk();
++    const char *reason=NULL;
++    if(want){
++        reason=ds2_open_driver(window,1);
++        if(!reason){
++            void_log("[backend] requested=angle-vulkan active=angle-vulkan reason=probe-passed");
++            ds2_backend_verified(2);
++            return 1;
++        }
++        void_log("[backend] Vulkan startup failed at %s; releasing private driver",reason);
++        ds2_discard_backend();
++    }
++    const char *bad=ds2_open_driver(window,0);
++    if(bad){
++        void_log("[backend] requested=%s active=failed reason=%s egl=%04X",want?"angle-vulkan":"system-gles",bad,eglGetError());
++        ds2_backend_verified(-1);
++        ds2_discard_backend();
++        return 0;
++    }
++    void_log("[backend] requested=%s active=system-gles reason=%s",want?"angle-vulkan":"system-gles",reason?reason:"default");
++    ds2_backend_verified(1);
++    return 1;
++}
+diff --git a/wrap.rsp b/wrap.rsp
+new file mode 100644
+--- /dev/null
++++ b/wrap.rsp
+@@ -0,0 +1,136 @@
++-Wl,--wrap=eglChooseConfig
++-Wl,--wrap=eglCreateContext
++-Wl,--wrap=eglCreatePbufferSurface
++-Wl,--wrap=eglCreateWindowSurface
++-Wl,--wrap=eglDestroyContext
++-Wl,--wrap=eglDestroySurface
++-Wl,--wrap=eglGetConfigAttrib
++-Wl,--wrap=eglGetCurrentContext
++-Wl,--wrap=eglGetDisplay
++-Wl,--wrap=eglGetError
++-Wl,--wrap=eglGetProcAddress
++-Wl,--wrap=eglInitialize
++-Wl,--wrap=eglMakeCurrent
++-Wl,--wrap=eglQuerySurface
++-Wl,--wrap=eglReleaseThread
++-Wl,--wrap=eglSwapBuffers
++-Wl,--wrap=eglSwapInterval
++-Wl,--wrap=eglTerminate
++-Wl,--wrap=glActiveTexture
++-Wl,--wrap=glAttachShader
++-Wl,--wrap=glBeginQuery
++-Wl,--wrap=glBindAttribLocation
++-Wl,--wrap=glBindBuffer
++-Wl,--wrap=glBindFramebuffer
++-Wl,--wrap=glBindSampler
++-Wl,--wrap=glBindTexture
++-Wl,--wrap=glBindVertexArray
++-Wl,--wrap=glBlendColor
++-Wl,--wrap=glBlendEquationSeparate
++-Wl,--wrap=glBlendFuncSeparate
++-Wl,--wrap=glBlitFramebuffer
++-Wl,--wrap=glBufferData
++-Wl,--wrap=glBufferSubData
++-Wl,--wrap=glCheckFramebufferStatus
++-Wl,--wrap=glClear
++-Wl,--wrap=glClearColor
++-Wl,--wrap=glClearDepthf
++-Wl,--wrap=glClearStencil
++-Wl,--wrap=glClientWaitSync
++-Wl,--wrap=glColorMask
++-Wl,--wrap=glColorMaski
++-Wl,--wrap=glCompileShader
++-Wl,--wrap=glCompressedTexSubImage2D
++-Wl,--wrap=glCopyBufferSubData
++-Wl,--wrap=glCreateProgram
++-Wl,--wrap=glCreateShader
++-Wl,--wrap=glCullFace
++-Wl,--wrap=glDeleteBuffers
++-Wl,--wrap=glDeleteFramebuffers
++-Wl,--wrap=glDeleteProgram
++-Wl,--wrap=glDeleteQueries
++-Wl,--wrap=glDeleteSamplers
++-Wl,--wrap=glDeleteShader
++-Wl,--wrap=glDeleteSync
++-Wl,--wrap=glDeleteTextures
++-Wl,--wrap=glDeleteVertexArrays
++-Wl,--wrap=glDepthFunc
++-Wl,--wrap=glDepthMask
++-Wl,--wrap=glDepthRangef
++-Wl,--wrap=glDisable
++-Wl,--wrap=glDisableVertexAttribArray
++-Wl,--wrap=glDrawArrays
++-Wl,--wrap=glDrawArraysInstanced
++-Wl,--wrap=glDrawBuffers
++-Wl,--wrap=glDrawElements
++-Wl,--wrap=glDrawElementsBaseVertex
++-Wl,--wrap=glDrawElementsInstancedBaseVertex
++-Wl,--wrap=glDrawRangeElementsBaseVertex
++-Wl,--wrap=glEnable
++-Wl,--wrap=glEnableVertexAttribArray
++-Wl,--wrap=glEndQuery
++-Wl,--wrap=glFenceSync
++-Wl,--wrap=glFlush
++-Wl,--wrap=glFramebufferTexture2D
++-Wl,--wrap=glFramebufferTextureLayer
++-Wl,--wrap=glFrontFace
++-Wl,--wrap=glGenBuffers
++-Wl,--wrap=glGenFramebuffers
++-Wl,--wrap=glGenQueries
++-Wl,--wrap=glGenSamplers
++-Wl,--wrap=glGenTextures
++-Wl,--wrap=glGenVertexArrays
++-Wl,--wrap=glGenerateMipmap
++-Wl,--wrap=glGetBooleanv
++-Wl,--wrap=glGetError
++-Wl,--wrap=glGetFloatv
++-Wl,--wrap=glGetIntegerv
++-Wl,--wrap=glGetProgramBinary
++-Wl,--wrap=glGetProgramInfoLog
++-Wl,--wrap=glGetProgramiv
++-Wl,--wrap=glGetQueryObjectuiv
++-Wl,--wrap=glGetQueryiv
++-Wl,--wrap=glGetShaderInfoLog
++-Wl,--wrap=glGetShaderSource
++-Wl,--wrap=glGetShaderiv
++-Wl,--wrap=glGetString
++-Wl,--wrap=glGetUniformLocation
++-Wl,--wrap=glGetUniformfv
++-Wl,--wrap=glGetUniformiv
++-Wl,--wrap=glIsEnabled
++-Wl,--wrap=glLinkProgram
++-Wl,--wrap=glMapBufferRange
++-Wl,--wrap=glPixelStorei
++-Wl,--wrap=glPolygonOffset
++-Wl,--wrap=glProgramBinary
++-Wl,--wrap=glProgramParameteri
++-Wl,--wrap=glReadBuffer
++-Wl,--wrap=glReadPixels
++-Wl,--wrap=glSamplerParameterf
++-Wl,--wrap=glSamplerParameterfv
++-Wl,--wrap=glSamplerParameteri
++-Wl,--wrap=glScissor
++-Wl,--wrap=glShaderSource
++-Wl,--wrap=glStencilFuncSeparate
++-Wl,--wrap=glStencilMask
++-Wl,--wrap=glStencilOpSeparate
++-Wl,--wrap=glTexImage2D
++-Wl,--wrap=glTexParameteri
++-Wl,--wrap=glTexStorage2D
++-Wl,--wrap=glTexStorage3D
++-Wl,--wrap=glTexSubImage2D
++-Wl,--wrap=glTexSubImage3D
++-Wl,--wrap=glUniform1f
++-Wl,--wrap=glUniform1i
++-Wl,--wrap=glUniform1iv
++-Wl,--wrap=glUniform2f
++-Wl,--wrap=glUniform4f
++-Wl,--wrap=glUniform4fv
++-Wl,--wrap=glUniform4iv
++-Wl,--wrap=glUniformMatrix4fv
++-Wl,--wrap=glUnmapBuffer
++-Wl,--wrap=glUseProgram
++-Wl,--wrap=glVertexAttrib4f
++-Wl,--wrap=glVertexAttribDivisor
++-Wl,--wrap=glVertexAttribPointer
++-Wl,--wrap=glViewport

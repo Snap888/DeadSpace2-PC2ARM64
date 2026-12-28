@@ -1,0 +1,73 @@
+{
+  "tag": "R1.0.3",
+  "title": "R1.0.3 正式版",
+  "version": "1.0.3",
+  "channel": "stable",
+  "displayName": "DeadSpace2Port",
+  "android": {
+    "packageId": "com.somjs.ds2.android",
+    "build": 99,
+    "signer": "b1131e0bc8aa0d121b259ed7e67829bfd241bd8a48764b37675487ddac720956",
+    "nativeSha256": "50ed07a4aa82123f6e34d67b98164b95a2743aa8dc88666f0eba26c9c51526b6",
+    "angleSha256": "3e5ed641f2833e7544e7bdc0d73b7bd497b96d6c357f8a7562c5b94f53dc36c1",
+    "defaultBackend": "System GLES",
+    "experimentalBackend": "Vulkan (ANGLE)",
+    "bufferModes": 13,
+    "diagnosticModes": 3,
+    "gameVibrationDefault": false,
+    "antiAliasing": "SMAA 1x"
+  },
+  "ios": {
+    "bundleId": "com.somjs.ds2.ios.lc",
+    "build": 99,
+    "uuid": "0E415E41-A35C-3237-AF8F-43D8CEA18801",
+    "antiAliasing": "SMAA 1x"
+  },
+  "testControlScheme": "Latter_Brilliant compat",
+  "files": {
+    "SomJs-DS2-Android-arm64-1.0.3.apk": {
+      "bytes": 45909479,
+      "sha256": "7c2e7dfbeb5b1998b69983fd9721154797c0d307eb9dc51dcbce09f097da2d7f"
+    },
+    "SomJs-DS2-arm64-iOS-1.0.3-R1.0.3-LC.ipa": {
+      "bytes": 33916870,
+      "sha256": "0db4d2368257889591a7365d3810d41a0f1f094446722636c25a23b926acf34b"
+    },
+    "SomJs-DS2-iOS-R1.0.3-LC-symbols.zip": {
+      "bytes": 36911800,
+      "sha256": "5e2580497e472868c9e7a4405317f8b7769b60216be18e72bbee14b04b66b33f"
+    },
+    "DS2-R1.0.3-Guide.en.html": {
+      "bytes": 21405,
+      "sha256": "280b6a2869f24f0594cbf32338e5ab74369758fb0802972cb13f900e37c698b5"
+    },
+    "DS2-R1.0.3-Guide.zh-Hans.html": {
+      "bytes": 18658,
+      "sha256": "cdcc7c27eeea003e802b82f8534c51a26ad4963e4c38f6c0354fbd89415b1432"
+    },
+    "DS2-R1.0.3-Latter-Brilliant.html": {
+      "bytes": 56351,
+      "sha256": "6508579294f7900b14e61cd6999b647c081ac92cfc0ca1acd9213a6032986039"
+    },
+    "SomJs-DS2-Android-R1.0.3-Tester.zip": {
+      "bytes": 45941301,
+      "sha256": "0246fcc96a7e33bc765b6757facf2107476e83be5079b37cece3aede1de0f9f2"
+    },
+    "SomJs-DS2-iOS-R1.0.3-Tester.zip": {
+      "bytes": 33948705,
+      "sha256": "ea0e8e73094b80d0c5ca55395c0df6b606793678ab79f6fa26fe5ca5ac682af4"
+    },
+    "DS2-R1.0.3-Latter-Brilliant.en.png": {
+      "bytes": 946631,
+      "sha256": "98756f3e2963647a40a30c2e7771440c8e4535e84d11978bc22cdecc32ad6882"
+    },
+    "DS2-R1.0.3-Latter-Brilliant.zh-Hans.png": {
+      "bytes": 981529,
+      "sha256": "01213d5de7fe49034fa6f7d697c95019d1a219af6c8ae2f96c68c8f4a871b04a"
+    },
+    "SHA256SUMS.txt": {
+      "bytes": 1001,
+      "sha256": "c7d5016746714b5790198ca272cee9b8c3f2a60f514ecfad5bf245c2d80abb2f"
+    }
+  }
+}

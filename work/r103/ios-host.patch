@@ -1,0 +1,14 @@
+--- a/ios/Info.plist
++++ b/ios/Info.plist
+@@ -43,9 +43,9 @@
+ 	<key>CFBundlePackageType</key>
+ 	<string>APPL</string>
+ 	<key>CFBundleShortVersionString</key>
+-	<string>1.0.2</string>
++	<string>1.0.3</string>
+ 	<key>CFBundleVersion</key>
+-	<string>97</string>
++	<string>99</string>
+ 	<key>NSMotionUsageDescription</key>
+ 	<string>When you turn on gyro controls, rotating your device adjusts the in-game camera.</string>
+ 	<key>DS2LCSharedData</key>

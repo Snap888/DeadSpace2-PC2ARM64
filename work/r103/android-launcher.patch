@@ -1,0 +1,269 @@
+--- a/ds2-settings.json
++++ b/ds2-settings.json
+@@ -751,6 +751,25 @@
+       "quick": false
+     },
+     {
++      "id": "renderBackend",
++      "title": "渲染后端",
++      "section": "显示",
++      "values": [
++        0,
++        1
++      ],
++      "labels": [
++        "系统 GLES",
++        "Vulkan（ANGLE，实验性）"
++      ],
++      "default": 0,
++      "quick": false,
++      "marker": false,
++      "kind": "int",
++      "game": "",
++      "note": "Vulkan 通过内置 ANGLE 运行，首次可能卡顿。启动自检失败会退回系统 GLES。若闪退，回到这里切回系统 GLES。"
++    },
++    {
+       "id": "bufferCompat",
+       "title": "缓冲区兼容模式",
+       "section": "显示",
+@@ -761,7 +780,16 @@
+         1,
+         6,
+         3,
+-        4
++        4,
++        7,
++        8,
++        9,
++        10,
++        11,
++        12,
++        13,
++        14,
++        15
+       ],
+       "labels": [
+         "1 · 关（默认）",
+@@ -770,14 +798,23 @@
+         "4 · 有序上传（原「开」）",
+         "排查 · 仅计时",
+         "排查 · 仅索引",
+-        "排查 · 仅顶点"
++        "排查 · 仅顶点",
++        "5 · 相邻合并",
++        "6 · 合并后中转",
++        "7 · 映射中转",
++        "8 · 分段直绘 · 16 KiB",
++        "9 · 直写后绘制",
++        "10 · 逐批独立存储",
++        "11 · 分段直绘 · 512 B",
++        "12 · 分段直绘 · 128 KiB",
++        "13 · 合并后映射中转"
+       ],
+       "default": 0,
+       "quick": false,
+       "marker": false,
+-      "kind": "bool",
+-      "game": "",
+-      "note": "前四档按预计速度从快到慢排列，实测因驱动而异。花屏先试「有序上传」，卡顿再试第 2、3 档。后三项仅用于排查。保存后重启游戏。"
++      "kind": "int",
++      "game": "",
++      "note": "正常时保持 1。花屏先试 4。若画面恢复但卡顿，试扩展档 5、7、8。编号仅用于辨认，不代表快慢。"
+     },
+     {
+       "id": "stripeProbe",
+--- a/src/Diagnostics.java
++++ b/src/Diagnostics.java
+@@ -36,7 +36,7 @@
+     private static String profile(Context c){
+         SharedPreferences p=c.getSharedPreferences("ds2.launcher.34",Context.MODE_PRIVATE);
+         StringBuilder s=new StringBuilder("stored");
+-        for(String k:new String[]{"resolution","fps","supersample","fxaa","sharpen","fontScale","vsync","mode","autoRefresh","bufferCompat","stripeProbe","directLook","gyroMode","gyroSpeed","sensitivity","aimSensitivity","flightSensitivity","kinesisSensitivity","kinesisLock","invertX","invertY","Blur","ActorMotionBlur","DoF","Distortion","Bloom","Glow","Flare","Shadows","ShaderQuality","rumbleEnabled","rumbleMode","rumbleStrength"}) {
++        for(String k:new String[]{"resolution","fps","supersample","fxaa","sharpen","fontScale","vsync","mode","autoRefresh","renderBackend","bufferCompat","stripeProbe","directLook","gyroMode","gyroSpeed","sensitivity","aimSensitivity","flightSensitivity","kinesisSensitivity","kinesisLock","invertX","invertY","Blur","ActorMotionBlur","DoF","Distortion","Bloom","Glow","Flare","Shadows","ShaderQuality","rumbleEnabled","rumbleMode","rumbleStrength"}) {
+             Object v=p.getAll().get(k);
+             if(v instanceof Number || v instanceof Boolean)s.append(' ').append(k).append('=').append(v);
+         }
+--- a/src/GameActivity.java
++++ b/src/GameActivity.java
+@@ -58,6 +58,29 @@
+     native boolean nativeOverlayDirectLook(float x, float y, boolean aimed, int style);
+     native void nativeOverlayClearLook();
+     native void nativeOverlayGyro(double t,float x,float y,int rotation,boolean aim,float gx,float gy);
++    private native void nativeBackend(int backend);
++    private native int nativeBackendState();
++    // Only for the experimental selection. No per-frame polling or work while paused.
++    private int backendChecks;
++    private boolean backendForeground;
++    private final Runnable backendNotice=this::showBackendOnce;
++    private void scheduleBackendNotice(){
++        if(backendChecks<=0 || !backendForeground || !started)return;
++        View root=getWindow().getDecorView();
++        root.removeCallbacks(backendNotice);
++        root.postDelayed(backendNotice,500);
++    }
++    private void showBackendOnce(){
++        if(backendChecks<=0 || !backendForeground || !started || isFinishing() || isDestroyed())return;
++        int active=nativeBackendState();
++        if(active==0 && --backendChecks>0){scheduleBackendNotice();return;}
++        backendChecks=0;
++        String message=active==2 ? UiLang.t("正在使用 Vulkan（ANGLE）","Vulkan (ANGLE) active") :
++            active==1 ? UiLang.t("Vulkan 启动失败，已切回系统 GLES","Vulkan unavailable. Using system GLES.") :
++            active<0 ? UiLang.t("图形初始化失败，请切回系统 GLES","Graphics startup failed. Select system GLES.") :
++            UiLang.t("尚未确认渲染后端，请导出诊断包","Backend unconfirmed. Please export diagnostics.");
++        android.widget.Toast.makeText(this,message,android.widget.Toast.LENGTH_LONG).show();
++    }
+     private native void nativeStripeProbe(boolean enabled, int compatMode);
+     private GyroLook gyroLook;
+     void setGyroPath(int path) { if (gyroLook!=null) gyroLook.update(path); }
+@@ -156,6 +179,8 @@
+         System.loadLibrary("ds2");
+         LauncherSettings config=new LauncherSettings(this);
+         config.patch(packs);
++        nativeBackend(config.value("renderBackend"));
++        backendChecks=config.value("renderBackend")==1?60:0;
+         nativeStripeProbe(config.value("stripeProbe")==1,config.value("bufferCompat"));
+         refreshMatch=new RefreshMatch(this,config.value("fps"),config.value("autoRefresh")==1,config.value("vsync")==1);
+         if(!nativeSettings(config.snapshot(refreshMatch.plan.cap),refreshMatch.plan.guestHz)){
+@@ -261,6 +286,7 @@
+         String data = dataPath;
+         Log.i(TAG, "nativeStart data=" + data + " renderer=gles " + width + "x" + height);
+         int result = nativeStart(data, "gles", false, width, height, 1);
++        scheduleBackendNotice();
+         Log.i(TAG, "nativeStart returned " + result + " status=" + nativeStatus());
+     }
+ 
+@@ -277,6 +303,8 @@
+ 
+     @Override
+     protected void onPause() {
++        backendForeground=false;
++        if(backendChecks>0)getWindow().getDecorView().removeCallbacks(backendNotice);
+         if(firstPlay!=null)firstPlay.resumed(false);
+         if(refreshMatch!=null)refreshMatch.pause();
+         super.onPause();
+@@ -288,6 +316,8 @@
+     @Override
+     protected void onResume() {
+         super.onResume();
++        backendForeground=true;
++        scheduleBackendNotice();
+         if(refreshMatch!=null)refreshMatch.resume();
+         guard.resume();
+         if(firstPlay!=null)firstPlay.resumed(true);
+@@ -296,6 +326,9 @@
+ 
+     @Override
+     protected void onDestroy() {
++        backendForeground=false;
++        if(backendChecks>0)getWindow().getDecorView().removeCallbacks(backendNotice);
++        backendChecks=0;
+         if(firstPlay!=null){firstPlay.dispose();firstPlay=null;}
+         if(refreshMatch!=null)refreshMatch.pause();
+         if(!started && saveLease!=null)saveLease.close();
+--- a/src/LauncherSettings.java
++++ b/src/LauncherSettings.java
+@@ -128,7 +128,7 @@
+     private Field findField(String key){for(Field f:items)if(key.equals(f.id))return f;throw new IllegalArgumentException(key);}
+     private static boolean launcherOnly(String id){
+         return id.equals("flightSensitivity")||id.equals("kinesisSensitivity")||id.equals("kinesisLock")
+-            ||id.equals("directLook")||id.equals("gyroMode")||id.equals("gyroSpeed")||id.equals("stripeProbe")||id.equals("bufferCompat")||id.equals("aimSensitivity")||id.equals("stateOverlay")||id.equals("rumbleEnabled")
++            ||id.equals("directLook")||id.equals("gyroMode")||id.equals("gyroSpeed")||id.equals("stripeProbe")||id.equals("bufferCompat")||id.equals("renderBackend")||id.equals("aimSensitivity")||id.equals("stateOverlay")||id.equals("rumbleEnabled")
+             ||id.equals("rumbleMode")||id.equals("rumbleStrength");
+     }
+     int[] snapshot(int cap){
+@@ -230,6 +230,20 @@
+                 v.setScaleType(ImageView.ScaleType.FIT_CENTER);v.setContentDescription("Marker Patch");
+                 body.addView(v,new LinearLayout.LayoutParams(MATCH,dp(112)));
+             }catch(java.io.IOException e){throw new IllegalStateException(e);}
++        }
++        void bufferChoices(Field f,boolean extra){
++            String[] all=f.displayLabels();
++            int start=extra?7:0, end=extra?all.length:7;
++            int checked=f.index>=start && f.index<end?f.index-start:-1;
++            AlertDialog.Builder choice=new AlertDialog.Builder(app,android.R.style.Theme_Material_Dialog_Alert)
++                .setTitle(extra?UiLang.t("扩展档位 5–13 · 实验性","Extended modes 5–13 · Experimental"):f.displayTitle())
++                .setSingleChoiceItems(java.util.Arrays.copyOfRange(all,start,end),checked,(d,k)->{
++                    f.index=start+k; d.dismiss(); build();
++                })
++                .setNegativeButton(UiLang.t("取消","Cancel"),null);
++            choice.setNeutralButton(extra?UiLang.t("基础档位","Basic modes"):UiLang.t("扩展档位 5–13","More modes 5–13"),
++                (d,k)->bufferChoices(f,!extra));
++            choice.show();
+         }
+         void field(Field f){
+             LinearLayout row=box(true),copy=box(false);row.setMinimumHeight(dp(56));
+@@ -248,9 +262,11 @@
+                 TextView current=text(f.displayLabel()+"  ›",14,ACCENT,true);current.setGravity(Gravity.END);
+                 current.setMaxWidth(Math.max(dp(98),app.getResources().getDisplayMetrics().widthPixels*2/5));
+                 current.setPadding(dp(12),0,0,0);row.addView(current);
+-                row.setOnClickListener(v->new AlertDialog.Builder(app,android.R.style.Theme_Material_Dialog_Alert)
+-                    .setTitle(f.id.equals("bufferCompat") ? UiLang.t("缓冲区兼容模式\n1–4 预计由快到慢","Buffer compatibility\n1–4 by estimated speed") : f.displayTitle()).setSingleChoiceItems(f.displayLabels(),f.index,(d,k)->{
++                if(f.id.equals("bufferCompat"))row.setOnClickListener(v->bufferChoices(f,false));
++                else row.setOnClickListener(v->new AlertDialog.Builder(app,android.R.style.Theme_Material_Dialog_Alert)
++                    .setTitle(f.displayTitle()).setSingleChoiceItems(f.displayLabels(),f.index,(d,k)->{
+                         f.index=k;
++                        if(f.id.equals("renderBackend")){d.dismiss();build();return;}
+                         if(f.id.equals("mode")&&page==0){d.dismiss();build();return;}
+                         current.setText(f.displayLabel()+"  ›");row.setContentDescription(f.displayTitle()+"　"+f.displayLabel());d.dismiss();
+                     }).setNegativeButton(UiLang.t("取消","Cancel"),null).show());
+@@ -359,15 +375,25 @@
+                 if(exportDiagnostics!=null)
+                     flex(tools,button(UiLang.t("导出诊断包","Export diagnostics"),exportDiagnostics,false),1,8);
+                 line(body,tools,7);
++                Field gpu=findField("renderBackend"),buf=findField("bufferCompat"),probe=findField("stripeProbe");
+                 if(diagnosticsOpen){
+-                    field(findField("bufferCompat"));
+-                    paragraph(UiLang.t("建议同一存档依次试 4 → 2 → 3。每次保存并重启，单独导出日志。比较卡顿时请关闭下方的花屏诊断。",
+-                        "Try 4 → 2 → 3 with the same save. Save your settings, restart and export each run separately. Leave Graphics diagnostics off when comparing stutter."));
+-                    field(findField("stripeProbe"));
++                    field(gpu);
++                    field(buf);
++                    line(body,button(UiLang.t("扩展档位 5–13  ›","Extended modes 5–13  ›"),()->bufferChoices(buf,true),false),9);
++                    paragraph(UiLang.t("一次只改一项。保存后重启游戏，用同一存档比较，分别导出诊断包。测帧率时关闭花屏诊断。",
++                        "Change one setting per run. Save, restart the game and use the same save file. Export each run separately. Leave Graphics diagnostics off for speed tests."));
++                    field(probe);
++                    if(gpu.value()!=0 || buf.index>=7)
++                        line(body,button(UiLang.t("切回系统 GLES 和 4 档","Use system GLES and mode 4"),()->{
++                            gpu.index=gpu.initial;buf.index=3;probe.index=probe.initial;build();
++                        },false),9);
++                }else if(gpu.value()!=0 || buf.value()!=0 || probe.value()!=0){
++                    paragraph(UiLang.t("排查设置  ","Test settings  ")+gpu.displayLabel()+"  /  "+buf.displayLabel()+
++                        (probe.value()!=0?UiLang.t("  ·  采样已开","  ·  Sampling on"):""));
+                 }
+                 for(String group:new String[]{"显示","图像细节"}){
+                     title(UiLang.section(group));
+-                    for(Field f:items)if(f.section.equals(group)&&!f.id.equals("bufferCompat")&&!f.id.equals("stripeProbe"))field(f);
++                    for(Field f:items)if(f.section.equals(group)&&!f.id.equals("renderBackend")&&!f.id.equals("bufferCompat")&&!f.id.equals("stripeProbe"))field(f);
+                 }
+             }else{
+                 title(UiLang.section("声音与字幕"));
+--- a/src/UiLang.java
++++ b/src/UiLang.java
+@@ -68,6 +68,7 @@
+             case "directLook": return "Swipe response";
+             case "gyroMode": return "Gyroscope";
+             case "gyroSpeed": return "Gyro sensitivity";
++            case "renderBackend": return "Rendering backend";
+             case "bufferCompat": return "Buffer compatibility";
+             case "stripeProbe": return "Graphics diagnostics";
+             case "opacity": return "Touch opacity";
+@@ -87,7 +88,8 @@
+             case "directLook": return "Standard and Boosted use swipe distance on the ground and in flight. Boosted turns about 33% farther. Original keeps stick response.";
+             case "gyroMode": return "Works on the ground and in flight. Pauses in menus, when focus is lost or when a controller takes over.";
+             case "gyroSpeed": return "Independent of swipe sensitivity. At 100%, a 10° rotation requests a 10° turn.";
+-            case "bufferCompat": return "Options 1–4 are ranked by estimated speed, fastest first. Drivers vary. Try Ordered for corruption, then 2 or 3 for stutter. The last three are diagnostic only. Save and restart the game.";
++            case "renderBackend": return "Vulkan uses bundled ANGLE. First use may stutter. A failed startup check falls back to system GLES. After a crash, switch back here.";
++            case "bufferCompat": return "Keep 1 unless you see corruption. Try 4 first. If 4 fixes the picture but stutters, try 5, 7 and 8. Numbers identify modes, not speed.";
+             case "stripeProbe": return "Samples the game frame and display output for up to 15 minutes. Logs statistics only. May lower frame rate. Leave off for the first comparison.";
+             case "af": return "Sharpen angled surfaces, up to the device limit.";
+             case "sensitivity": return "Controls right-side swipes. Increases are more gradual above 300%.";
+@@ -119,7 +121,8 @@
+         if ("gyroSpeed".equals(id)) return new String[]{"25%","50%","75%","100%","125%","150%","175%","200%","250%","300%","350%","400%"}[index];
+         if ("flightSensitivity".equals(id))return index==0?"Follow look":zh;
+         if ("kinesisSensitivity".equals(id))return index==0?"Follow aim":zh;
+-        if ("bufferCompat".equals(id)) return new String[]{"1 · Off (default)","2 · Sync map","3 · Staged","4 · Ordered (was On)","Test · Timing only","Test · Index only","Test · Vertex only"}[index];
++        if ("renderBackend".equals(id)) return new String[]{"System GLES","Vulkan (ANGLE, experimental)"}[index];
++        if ("bufferCompat".equals(id)) return new String[]{"1 · Off (default)","2 · Sync map","3 · Staged","4 · Ordered (was On)","Test · Timing only","Test · Index only","Test · Vertex only","5 · Merge writes","6 · Merge + staging","7 · Mapped staging","8 · Direct map · 16 KiB","9 · Direct upload","10 · Fresh storage","11 · Direct map · 512 B","12 · Direct map · 128 KiB","13 · Merge + mapped staging"}[index];
+         if ("kinesisLock".equals(id)||"stripeProbe".equals(id)) return new String[]{"Off","On"}[index];
+         if ("rumbleEnabled".equals(id)) return index==0?"Off":"On";
+         if ("rumbleMode".equals(id)) return new String[]{"Auto","Controller only","Device only"}[index];

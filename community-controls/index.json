@@ -1,42 +1,40 @@
 {
   "format": 1,
   "android": {
-    "version": "1.0.2",
-    "tag": "R1.0.2",
-    "asset": "SomJs-DS2-Android-arm64-1.0.2.apk",
-    "titleZh": "R1.0.2 正式版",
-    "titleEn": "R1.0.2 Official Release",
-    "url": "https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.2",
+    "version": "1.0.3",
+    "tag": "R1.0.3",
+    "asset": "SomJs-DS2-Android-arm64-1.0.3.apk",
+    "titleZh": "R1.0.3 正式版",
+    "titleEn": "R1.0.3 Official Release",
+    "url": "https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.3",
     "notesZh": [
-      "本版本没有额外图形修复。Android 和 iOS 均为 1.0.2（97）。",
-      "修复 DV 机小巧思无重力飞行中举枪后开火键消失、点按无效的问题。默认位置和自定义位置均可开火或投掷。",
-      "飞行中仍禁用近战和踩踏，保留原有隐藏和念力持物锁定设置。"
+      "1.0.3（99）保留原有设置。画面正常的玩家无需调整，默认仍为系统 GLES。",
+      "「游戏设置 → 画面 → 故障排查」新增缓冲档位 5–13 和可选的 Vulkan（ANGLE，实验性）。",
+      "若 4 档画面正常但卡顿，可保持 4 档，只切换渲染后端对比。请确认启动提示并分别导出诊断包。骁龙 865 的效果待实机验证。"
     ],
     "notesEn": [
-      "This release contains no additional graphics fixes. Both apps are version 1.0.2 (97).",
-      "DV Compact restores Fire and Launch while aiming in zero-G flight. The button works at its default and customized positions.",
-      "Melee and stomp stay disabled in flight. Hidden controls and Kinesis lock keep their existing behavior."
+      "1.0.3 (99) keeps saved settings and defaults to System GLES. If your picture is clean, no changes are needed.",
+      "Game settings → Video → Troubleshooting adds modes 5–13 and optional Vulkan (ANGLE, experimental).",
+      "If mode 4 looks good but stutters, compare both backends in mode 4. Check the startup message and export each run separately. Snapdragon 865 results are pending."
     ],
-    "notes": "This release contains no additional graphics fixes. Both apps are version 1.0.2 (97). DV Compact restores Fire and Launch while aiming in zero-G flight. The button works at its default and customized positions. Melee and stomp stay disabled in flight. Hidden controls and Kinesis lock keep their existing behavior."
+    "notes": "1.0.3 (99) keeps saved settings and defaults to System GLES. If your picture is clean, no changes are needed. Game settings → Video → Troubleshooting adds modes 5–13 and optional Vulkan (ANGLE, experimental). If mode 4 looks good but stutters, compare both backends in mode 4. Check the startup message and export each run separately. Snapdragon 865 results are pending."
   },
   "ios": {
-    "version": "1.0.2",
-    "tag": "R1.0.2",
-    "asset": "SomJs-DS2-arm64-iOS-1.0.2-R1.0.2-LC.ipa",
-    "titleZh": "R1.0.2 正式版",
-    "titleEn": "R1.0.2 Official Release",
-    "url": "https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.2",
+    "version": "1.0.3",
+    "tag": "R1.0.3",
+    "asset": "SomJs-DS2-arm64-iOS-1.0.3-R1.0.3-LC.ipa",
+    "titleZh": "R1.0.3 正式版",
+    "titleEn": "R1.0.3 Official Release",
+    "url": "https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.3",
     "notesZh": [
-      "本版本没有额外图形修复。Android 和 iOS 均为 1.0.2（97）。",
-      "SomJs 和 DV 在角色状态短暂失效时也能轻点交互、切换虚拟手柄。改善实体手柄右摇杆小幅斜推和漏报。",
-      "举枪并持续转动手机时，推到疾跑区可保持瞄准。想边走边用陀螺仪转向，请选「游玩全程」。"
+      "iOS 同步至 1.0.3（99）。本次运行代码与 R1.0.2 相同。",
+      "新增 Vulkan 和缓冲档位仅适用于 Android。已在使用 R1.0.2 的 iOS 玩家可以跳过本次更新。"
     ],
     "notesEn": [
-      "This release contains no additional graphics fixes. Both apps are version 1.0.2 (97).",
-      "SomJs and DV accept Interact taps and virtual gamepad switching during brief gaps in character data. Improved small diagonal right-stick inputs and missed updates.",
-      "Keep aiming when starting a sprint while turning the phone. Select During gameplay to use the gyro while walking with your weapon lowered."
+      "iOS moves to 1.0.3 (99) with the same runtime code as R1.0.2.",
+      "The new Vulkan and buffer options are Android-only. If you already use R1.0.2 on iOS, you can skip this update."
     ],
-    "notes": "This release contains no additional graphics fixes. Both apps are version 1.0.2 (97). SomJs and DV accept Interact taps and virtual gamepad switching during brief gaps in character data. Improved small diagonal right-stick inputs and missed updates. Keep aiming when starting a sprint while turning the phone. Select During gameplay to use the gyro while walking with your weapon lowered."
+    "notes": "iOS moves to 1.0.3 (99) with the same runtime code as R1.0.2. The new Vulkan and buffer options are Android-only. If you already use R1.0.2 on iOS, you can skip this update."
   },
   "profiles": [
     {
