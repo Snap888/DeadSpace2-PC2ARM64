@@ -2,6 +2,7 @@
 
 ## 版本约定
 
+- [R1.0.2（97）](../work/r102/README.md) 合入双端构建 96 的输入改动，补丁基线为正式版 R1.0.0（95）。本版本没有额外图形修复。
 - 从 **R1.0.0** 起，Android 与 iOS 共用一份版本和构建号。发行名为 `R` 加三段应用版本号。Android versionName 与 iOS CFBundleShortVersionString 一致，versionCode 与 CFBundleVersion 共用递增整数。正式构建号需高于已分发的测试包。首份记录见 [1.0.0（95）](../work/r100/version.json)。
 - 每个发行版本必须同时包含 Android APK、iOS IPA、双端测试包、中文指南、英文指南和校验文件。只更新单个平台不构成完整发行。
 - 开发记录使用 `dev-020` 这样的编号。只做分析或实测的轮次会标出复用的安装包。

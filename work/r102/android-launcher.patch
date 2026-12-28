@@ -1,0 +1,31 @@
+--- a/src/SomPad.java
++++ b/src/SomPad.java
+@@ -607,6 +607,10 @@
+         return s[21]!=0&&!aim&&s[2]==0&&s[3]==0&&s[4]==0&&!expanded&&
+             Math.abs(x-.5f*q.w)<.34f*q.h&&y>q.h*.205f&&y<q.h*.815f;
+     }
++    // Flight disables melee and stomp. The same DV slot is still Fire/Launch while aiming.
++    private boolean strikeAvailable(){
++        return !zeroMode || (q.dv && aim);
++    }
+     private void paintStrike(Canvas c,float u){
+         if(q.hidden[STRIKE])return;
+         Contact held=owner(STRIKE);
+@@ -833,7 +837,7 @@
+                     (q.swipes||zeroMode)?actionLabel(q.map[0]):txt("交互","Interact"));
+         }
+         button(c,TK,s[3]!=0?txt("解除","Release"):txt("念力","Kinesis"));
+-        if(!zeroMode){
++        if(strikeAvailable()){
+             art.opacity=q.alpha[STRIKE];paintStrike(c,u);art.opacity=100;
+             if(standbyReload()&&q.standbyMode==RELOAD_SHOW)button(c,MAG,ammoLabel());
+         }
+@@ -950,7 +954,7 @@
+         if(now()<waitUI)return new Contact(NONE,x,y);
+         if(q.navAlways&&q.touch(NAV,x,y))return new Contact(NAV,x,y);
+         if(q.pauseAlways&&q.touch(PAUSE,x,y))return new Contact(PAUSE,x,y);
+-        if(!zeroMode&&q.touch(STRIKE,x,y))return strikeContact(x,y);
++        if(strikeAvailable()&&q.touch(STRIKE,x,y))return strikeContact(x,y);
+         if((!q.latterBrilliant||zeroMode)&&q.touch(USE,x,y))return new Contact(USE,x,y);
+         if(q.touch(TK,x,y))return new Contact(TK,x,y);
+         if(standbyReload()&&q.in(MAG,x,y))return ammoContact(x,y);

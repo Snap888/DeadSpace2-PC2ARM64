@@ -1,0 +1,43 @@
+{
+  "from": "R1.0.0",
+  "to": "R1.0.2",
+  "appVersion": "1.0.2",
+  "androidBuild": 97,
+  "iosBuild": 97,
+  "patches": {
+    "android-launcher.patch": {
+      "sha256": "e5a35c891373e8423a6f99223e3d55fa50b8ba253617646abfee3ef5cf595181",
+      "files": {
+        "src/SomPad.java": {
+          "before": "c1a904f80db7ae348de02eda1cc27c0f11b206e2eca8e56a2761a4e8007b2d6a",
+          "after": "fc225e63ac33f506e48fe55c8bb6b17224f7d156c24dc446b0b888ead418e38b"
+        }
+      }
+    },
+    "ios-host.patch": {
+      "sha256": "6c04969721b621aa926afb9f56297bb99ccdcb537432b29616b58cb605536073",
+      "files": {
+        "ios/DS2CompactPad.m": {
+          "before": "12d016a97a32dcec863ead5d337ee911d0ac020d9b5ff54e7dff86c52684df7b",
+          "after": "1b79c781a3dc5017f2dc247ade4760dc0270b73c6665cc8bda2be9334aca57d5"
+        },
+        "ios/Info.plist": {
+          "before": "74f8a6d5997938436519fafa6e0abafb6ebb0a578c2accd1d21ef07356acaf21",
+          "after": "64c9f8e7ad05a81af7b0c35087320fe24004fba4cc207b4530a2af86685054ff"
+        },
+        "ios/ds2-help.en.txt": {
+          "before": "472966116f7983631bebe221b2156b3d91a3d9e91212858cd270d980f9833db9",
+          "after": "4c7a2ded348feb14e4a62592822e22aea9fee93017a5504fb7f6939e49bb2535"
+        },
+        "ios/ds2-help.zh.txt": {
+          "before": "2dfb561b238864fed271d96f48f904be1029fb48db10694036833d976e94b35e",
+          "after": "c94cc4e8c0ce08a5d64b9e382fe69ddcb2e11a99c10a83870570b1911076ed0e"
+        },
+        "ios/ios_main.m": {
+          "before": "9b06a5903fbe2191de2acc27eef8be481affa14adc8494773491e6d4b4233c0b",
+          "after": "fe5dc8bebc938f7f5d101921f4fab26eb9d2da54f439a84d9731c7918c53175c"
+        }
+      }
+    }
+  }
+}

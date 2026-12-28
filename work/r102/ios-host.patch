@@ -1,0 +1,291 @@
+--- a/ios/DS2CompactPad.m
++++ b/ios/DS2CompactPad.m
+@@ -108,6 +108,8 @@
+     NSDictionary *_profile,*_sensitivity;
+     CMMotionManager *_gyroSource;
+     NSUInteger _gyroEpoch;
++    CFTimeInterval _lastGyroTurn96;
++    unsigned _gyroTrace96,_gapTrace96;
+     int _lookStyle,_gyroMode,_lookPath;
+     float _lookSignX,_lookSignY,_gyroGain;
+     BOOL _gyroRunning,_gyroUnavailable,_protectCarry;
+@@ -242,6 +244,7 @@
+         !(_state[1]&0x40000000) && (!_state[3]||_aim) && _aim==(_state[2]!=0);
+ }
+ -(void)mobileLookEnd{
++    _lastGyroTurn96=0;
+     if(_gyroRunning){
+         [_gyroSource stopDeviceMotionUpdates];
+         ++_gyroEpoch;
+@@ -277,6 +280,17 @@
+         int rot=o==UIInterfaceOrientationLandscapeRight?1:o==UIInterfaceOrientationLandscapeLeft?3:
+                 o==UIInterfaceOrientationPortraitUpsideDown?2:o==UIInterfaceOrientationPortrait?0:-1;
+         CMRotationRate rate=motion.rotationRate;
++        // An intentional phone turn gets the same short sprint grace period as a right drag.
++        // Only an active, fresh, aimed sample counts. Sensor noise cannot pin aim.
++        if(pad->_aim && pad->_gyroGain>0 && rot>=0 && isfinite(rate.x) && isfinite(rate.y) &&
++           fabs(rate.x)<=40 && fabs(rate.y)<=40 && hypot(rate.x,rate.y)>=.06)
++            pad->_lastGyroTurn96=tickTime()-MAX(0.,age);
++        unsigned moving=pad->_move.x||pad->_move.y;
++        unsigned bit=1u<<((path-1)*2+moving);
++        if(!(pad->_gyroTrace96&bit)){
++            pad->_gyroTrace96|=bit;
++            ios_trace("[input96] sensor path=%d mode=%d moving=%u",path,pad->_gyroMode,moving);
++        }
+         (path>=3?flight_gyro91:ds2_mobile_gyro)(motion.timestamp,(float)rate.x,(float)rate.y,rot,pad->_aim,
+                         pad->_lookSignX*pad->_gyroGain,pad->_lookSignY*pad->_gyroGain);
+     }];
+@@ -787,6 +801,9 @@
+             }
+         }
+         if(_latterBrilliant&&!_floating&&control==TouchUse)continue;
++        // A scripted camera or an expired player snapshot can temporarily hide the actor.
++        // Do not redirect an explicit interaction into movement or look during that interval.
++        if(_actorGap&&_pane==0&&!_expanded&&!_latterBrilliant&&control==TouchUse)return _targets[i];
+         if(!_keepingGameplay||(_pane==0&&(control==TouchRig||control==TouchPause||control==TouchPad)))return _targets[i];
+     }
+     if(_savePhase)return (TouchTarget){.control=TouchNone};
+@@ -847,7 +864,7 @@
+         if(f.control==TouchUse&&[self holdTarget])[self startHoldInteraction:f source:DS2HoldUse];
+         else if(f.control==TouchUse&&!_floating){
+             if(_latterBrilliant)[self startHoldInteraction:f source:DS2HoldDirect];
+-            else if(![_profile[@"swipes"] boolValue])[self startHoldInteraction:f source:DS2HoldRaw];
++            else if(!_keepingGameplay&&![_profile[@"swipes"] boolValue])[self startHoldInteraction:f source:DS2HoldRaw];
+         }
+         if(f.control==TouchAlt&&_aim&&!_state[3])f.button=DS2RB;
+         if(f.control>=TouchPanelUp&&f.control<=TouchPanelRight)f.button=(int)key.command;
+@@ -881,8 +898,15 @@
+         BOOL sprint=_move.sprint;
+         _move=ds2_stick(x/_unit,-y/_unit,sprint);
+         if([_profile[@"autoDisarm"] boolValue]&&!sprint&&_move.sprint&&_move.y>24575&&_aim&&!_state[3]&&
+-           ![self owns:TouchLook]&&![self owns:TouchStrike]&&![self owns:TouchFire]&&![self owns:TouchAlt]&&tickTime()-_lastLook>.11)
+-            _aim=NO;
++           ![self owns:TouchLook]&&![self owns:TouchStrike]&&![self owns:TouchFire]&&![self owns:TouchAlt]&&tickTime()-_lastLook>.11){
++            BOOL steering=_gyroRunning&&_lastGyroTurn96>0&&tickTime()-_lastGyroTurn96<=.11;
++            if(!steering)_aim=NO;
++            unsigned bit=steering?0x100u:0x200u;
++            if(!(_gyroTrace96&bit)){
++                _gyroTrace96|=bit;
++                ios_trace("[input96] sprint gyroTurn=%d keepAim=%d",steering,_aim);
++            }
++        }
+     }
+     if(f.control==TouchLook&&f.moved){
+         CGPoint last=previous?f.last:f.start;
+@@ -973,6 +997,10 @@
+     if(_meleeAction==3)[self pulse:DS2RB duration:.105];else _fireUntil=now+.105;
+     _meleeAction=0;
+ }
++-(void)enterManual96:(BOOL)gap{
++    [self reset];_manual=YES;[self setNeedsLayout];[self layoutIfNeeded];
++    if(_gapTrace96<24){++_gapTrace96;ios_trace("[input96] compact to pad gap=%d dv=%d",gap,_dv);}
++}
+ -(void)finish:(DS2GestureContact *)f at:(CFTimeInterval)now{
+     BOOL quickRawTap=f.holdSource==DS2HoldRaw&&f.button==DS2A&&now-f.pressed<.086;
+     if(f.holdSource){
+@@ -983,7 +1011,11 @@
+     if(savePhase!=_savePhase)return;
+     if(_savePhase){
+         if(f.context!=DS2SavePane||f.moved||now-f.pressed>=.65)return;
+-        if(f.control==TouchSaveHide){[self reset];_saveHidden=!_saveHidden;return;}
++        if(f.control==TouchSaveHide){
++            [self reset];_saveHidden=!_saveHidden;
++            if(_gapTrace96<24){++_gapTrace96;ios_trace("[input96] save hidden=%d phase=%u",_saveHidden,_savePhase);}
++            return;
++        }
+         if(_savePhase!=DS2SaveReady||_saveHidden)return;
+         unsigned command=0;
+         switch(f.control){
+@@ -999,17 +1031,32 @@
+     }
+     if(f.control==TouchMove){_move=(DS2Motion){0};return;}
+     double hold=now-f.pressed;
+-    if(_keepingGameplay||f.motionOnly){
+-        if(_pane==0&&f.context==0&&!f.moved&&hold<.33&&!(ds2_touch_context(-1,_touchContext)&DS2ShowMenu)){
+-            if(f.control==TouchPause)[self open:DS2Start];
+-            else if(f.control==TouchRig)_expanded=!_expanded;
+-        }
+-        return;
+-    }
+     unsigned raw[DS2TouchWords];som_read(raw);
+     int32_t state[DS2TouchWords];memcpy(state,raw,sizeof state);
+     int live=ds2_touch_panel(state);
+-    if(ds2_touch_context(live,_touchContext)&DS2ShowMenu)live=-1;
++    unsigned context=ds2_touch_context(live,_touchContext);
++    if((context>>12)&3u)return;
++    if(context&DS2ShowMenu)live=-1;
++    if(_keepingGameplay||f.motionOnly||(live<0&&_pane==0)){
++        // Only controls explicitly pressed in gameplay can survive a missing actor.
++        // Never infer a world target, use an expired hold token or activate a stale menu.
++        if((context&DS2ShowMenu)||_pane!=0||f.context!=0||live>0||!(context&DS2EnteredGameplay)||
++           !(_touchContext&DS2EnteredGameplay)||f.moved||hold<0||
++           state[4]||(state[1]&0x200000))return;
++        if(f.control==TouchPad&&_expanded&&hold<=.65){
++            [self enterManual96:YES];
++        }else if(hold<.33){
++            if(f.control==TouchPause)[self open:DS2Start];
++            else if(f.control==TouchRig)_expanded=!_expanded;
++            else if(f.control==TouchUse&&!_expanded&&!_latterBrilliant&&!_floating&&!state[5]&&!_heldLink&&!_state[3]&&!state[3]&&
++                    !f.linked&&!f.holdSource&&!f.direction&&
++                    (![_profile[@"swipes"] boolValue]||[self interactionAction:0]==1)){
++                [self performAction:1 now:now];
++                if(_gapTrace96<24){++_gapTrace96;ios_trace("[input96] gap interact=1 dv=%d actor=%d",_dv,!!state[0]);}
++            }
++        }
++        return;
++    }
+     if(live!=f.context||live!=_pane||(live==0&&_floating!=(state[5]!=0))||
+        (live==1&&state[22]!=_subpage)||(live>1&&(state[20]!=_ticket||state[32]!=_subpage||state[33]!=_tab))){
+         return;
+@@ -1101,7 +1148,7 @@
+         case TouchRecenter:[self recenter:now];break;
+         case TouchInventory:[self open:DS2Back];break;
+         case TouchPause:[self open:DS2Start];break;
+-        case TouchPad:[self reset];_manual=YES;[self setNeedsLayout];break;
++        case TouchPad:[self enterManual96:NO];break;
+         case TouchStandbyAmmo:
+             if(_aim||_floating||state[2]||[_profile[@"standbyReload"] integerValue]==DS2StandbyDisabled)break;
+             // Fall through to the same slot and kinesis checks as aimed reload.
+@@ -1122,7 +1169,11 @@
+ }
+ -(void)performAction:(int)action now:(CFTimeInterval)now {
+     switch(action){
+-        case 1: if([_profile[@"interactionDisarm"] boolValue])_aim=NO;[self pulse:DS2A duration:.105];break;
++        case 1:
++            if([_profile[@"interactionDisarm"] boolValue])_aim=NO;
++            [self pulse:DS2A duration:.105];
++            if(_gapTrace96<24){++_gapTrace96;ios_trace("[input96] use A dv=%d gap=%d nearby=%d",_dv,_actorGap,!!_state[21]);}
++            break;
+         case 2: [self open:DS2Back];break;
+         case 3:case 10:
+             if(!_state[3]){_aim=NO;_pendingAction=0;_fireUntil=0;_meleeAction=action;_meleeUntil=now+.59;[self updateMelee:now];}
+--- a/ios/Info.plist
++++ b/ios/Info.plist
+@@ -43,9 +43,9 @@
+ 	<key>CFBundlePackageType</key>
+ 	<string>APPL</string>
+ 	<key>CFBundleShortVersionString</key>
+-	<string>1.0.0</string>
++	<string>1.0.2</string>
+ 	<key>CFBundleVersion</key>
+-	<string>95</string>
++	<string>97</string>
+ 	<key>NSMotionUsageDescription</key>
+ 	<string>When you turn on gyro controls, rotating your device adjusts the in-game camera.</string>
+ 	<key>DS2LCSharedData</key>
+--- a/ios/ds2-help.en.txt
++++ b/ios/ds2-help.en.txt
+@@ -37,7 +37,9 @@
+ Latter_Brilliant compat
+ Select the fixed Latter_Brilliant compat preset in Settings → Control Scheme. Drag anywhere on the left to move. Drag on the right to look, tap once to aim, and tap again to fire. Tap the ammo count to reload or the stasis icon while aiming to use stasis. Swipe up for melee and down to stomp. Tap RIG for equipment, drag it inward to switch weapons, or hold it still and release for Locator. On the ground, the upper-left shows Interact or Hold Interact near a usable target. Otherwise swipe up for melee or down to stomp. The role of each touch stays fixed until release. Zero-G keeps the existing touch controls for take-off and landing.
+ 
+-TOUCH AND DISPLAY • 1.0.0
++TOUCH AND DISPLAY
++
++To turn by moving your phone while walking, set the gyroscope to “During gameplay” under Camera and Gyroscope. In SomJs or DV, keep turning the phone while aiming to keep your weapon raised as you start sprinting. Phone motion pauses when a physical controller takes over.
+ 
+ Swipe response defaults to Boosted. If turning is too fast, choose Standard or Original. Adjust look and aim separately. Flight and held objects can use their own speed. The gyroscope is optional and starts off.
+ In SomJs, DV and Latter_Brilliant, enable Kinesis hold lock to use right-side swipes for the camera only while holding an object. Stop tapping and wait for Throw on the Kinesis button. Tap Collect or hold Drop at the top left. On the workbench, Y opens the game's reset flow.
+--- a/ios/ds2-help.zh.txt
++++ b/ios/ds2-help.zh.txt
+@@ -37,7 +37,9 @@
+ Latter_Brilliant compat
+ 在「设置 → 操作方式」选择固定预设 Latter_Brilliant compat。左半屏任意处拖动移动，右半屏拖动转视角，轻点瞄准，再轻点开火。点弹药数换弹，瞄准时点静滞标记释放静滞。用上滑近战、下滑踩踏。点 RIG 展开装备，向内拖动可换枪，原地长按后松手指路。地面左上角在有可交互目标时显示交互或按住交互，平时上滑近战、下滑踩踏。一次触摸保持按下时的动作。无重力沿用触控起飞和降落。
+ 
+-触控与显示 • 1.0.0
++触控与显示
++
++要边走边转动手机控制视角，请在「视角与陀螺仪」中将陀螺仪设为「游玩全程」。使用 SomJs 或 DV 时，举枪并持续转动手机，开始疾跑时会保持瞄准。实体手柄接管后，手机陀螺仪暂停。
+ 
+ 右侧转向默认「增强」。如果转得太快，先试「标准」或「原版」，再分别调普通和瞄准灵敏度。无重力飞行、念力持物可以单独调速。陀螺仪默认关闭。
+ SomJs、DV 和 Latter_Brilliant 均可打开「念力持物锁定」。吸住后右侧滑动只转镜头，停止连点，等念力键显示「投掷」再点。左上角可点按收取或长按放下。工作台可用 Y 打开游戏的重置流程。
+--- a/ios/ios_main.m
++++ b/ios/ios_main.m
+@@ -80,16 +80,26 @@
+     return (int)lroundf(fmaxf(-1,fminf(x,1))*32767.f);
+ }
+ static int DS2Trigger(float t){return !isfinite(t)||t<.025f?0:(int)lroundf(fminf(t,1)*255);}
+-static DS2HardwareState DS2ReadHardware(GCExtendedGamepad *g){
++// Keep both components once the right stick clears its radial noise floor.
++// A smaller release radius prevents toggling near the edge. Never delay a true centre.
++static void DS2Right96(float x,float y,BOOL active,int *rx,int *ry){
++    *rx=*ry=0;
++    if(!isfinite(x)||!isfinite(y)||hypotf(x,y)<(active?.064f:.08f))return;
++    *rx=(int)lroundf(fmaxf(-1,fminf(x,1))*32767.f);
++    *ry=(int)lroundf(fmaxf(-1,fminf(y,1))*32767.f);
++}
++static DS2HardwareState DS2ReadHardware(GCExtendedGamepad *g,BOOL active){
+     int b=(g.dpad.up.pressed?1:0)|(g.dpad.down.pressed?2:0)|(g.dpad.left.pressed?4:0)|(g.dpad.right.pressed?8:0)
+         |(g.buttonMenu.pressed?16:0)|(g.buttonOptions.pressed?32:0)
+         |(g.leftThumbstickButton.pressed?64:0)|(g.rightThumbstickButton.pressed?128:0)
+         |(g.leftShoulder.pressed?256:0)|(g.rightShoulder.pressed?512:0)
+         |(g.buttonA.pressed?4096:0)|(g.buttonB.pressed?8192:0)
+         |(g.buttonX.pressed?16384:0)|(g.buttonY.pressed?32768:0);
++    int rx,ry;
++    DS2Right96(g.rightThumbstick.xAxis.value,g.rightThumbstick.yAxis.value,active,&rx,&ry);
+     return (DS2HardwareState){b,DS2Trigger(g.leftTrigger.value),DS2Trigger(g.rightTrigger.value),
+         DS2Axis(g.leftThumbstick.xAxis.value),DS2Axis(g.leftThumbstick.yAxis.value),
+-        DS2Axis(g.rightThumbstick.xAxis.value),DS2Axis(g.rightThumbstick.yAxis.value)};
++        rx,ry};
+ }
+ @interface DS2Hardware:NSObject
+ @property(nonatomic,weak) DS2Pad *overlay;
+@@ -100,19 +110,34 @@
+ -(void)resume;
+ -(void)end;
+ @end
+-@implementation DS2Hardware
+--(void)send:(GCExtendedGamepad*)g {
++@implementation DS2Hardware {
++    NSTimer *_check96;
++    DS2HardwareState _previous96;
++    unsigned _trace96;
++}
++-(void)send:(GCExtendedGamepad*)g poll:(BOOL)poll {
+     if(!_running||!g||_selected.extendedGamepad!=g)return;
+-    DS2HardwareState s=DS2ReadHardware(g);
++    BOOL priorRight=_previous96.rx||_previous96.ry;
++    DS2HardwareState s=DS2ReadHardware(g,priorRight);
++    if(_driving&&s.bits==_previous96.bits&&s.lt==_previous96.lt&&s.rt==_previous96.rt&&
++       s.lx==_previous96.lx&&s.ly==_previous96.ly&&s.rx==_previous96.rx&&s.ry==_previous96.ry)return;
+     if(!_driving){
+-        if(!_exclusive && !s.bits && !s.lt && !s.rt && MAX(MAX(abs(s.lx),abs(s.ly)),MAX(abs(s.rx),abs(s.ry)))<7200)return;
++        if(!_exclusive && !s.bits && !s.lt && !s.rt && MAX(abs(s.lx),abs(s.ly))<7200&&hypotf(s.rx,s.ry)<7200)return;
+         [_overlay reset];_overlay.hidden=YES;_driving=YES;
+         ios_trace("[controller46] XInput slot 0 active overlay=0");
+     }
++    BOOL right=s.rx||s.ry;
++    if(_trace96<24 && (right!=priorRight || (poll&&(s.rx!=_previous96.rx||s.ry!=_previous96.ry)))){
++        ++_trace96;
++        ios_trace("[input96] hardware poll=%d right=%d left=%d",poll,right,!!(s.lx||s.ly));
++    }
++    _previous96=s;
+     ds2_physical(1,s.bits,s.lt,s.rt,s.lx,s.ly,s.rx,s.ry);
+ }
+ -(void)releasePad {
++    [_check96 invalidate];_check96=nil;
+     _selected.extendedGamepad.valueChangedHandler=nil;_selected=nil;
++    _previous96=(DS2HardwareState){0};_trace96=0;
+     if(_driving)ds2_physical(0,0,0,0,0,0,0,0);
+     _driving=NO;_overlay.hidden=_exclusive;
+ }
+@@ -122,9 +147,17 @@
+     device.handlerQueue=dispatch_get_main_queue();
+     __weak DS2Hardware *weakSelf=self;
+     device.extendedGamepad.valueChangedHandler=^(GCExtendedGamepad *g,GCControllerElement *element){
+-        [weakSelf send:g];
++        [weakSelf send:g poll:NO];
+     };
+-    [self send:device.extendedGamepad];
++    [self send:device.extendedGamepad poll:NO];
++    // Events are still immediate. Resample the live controller if an edge was missed.
++    // The timer never dispatches a cached axis, owns a device, or survives suspension.
++    _check96=[NSTimer timerWithTimeInterval:1./60 repeats:YES block:^(NSTimer *timer){
++        DS2Hardware *live=weakSelf;
++        if(!live||live->_check96!=timer||!live.running||!live.selected){[timer invalidate];return;}
++        [live send:live.selected.extendedGamepad poll:YES];
++    }];
++    [NSRunLoop.mainRunLoop addTimer:_check96 forMode:NSRunLoopCommonModes];
+     ios_trace("[controller46] extended controller connected");
+ }
+ -(void)changed:(NSNotification*)note {

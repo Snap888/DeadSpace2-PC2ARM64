@@ -2,9 +2,9 @@
 
 《死亡空间 2》PC 版的 ARM64 静态重编译与移动端适配工程。Android 和 iOS 宿主使用离线生成的代码，不需要 JIT。运行时由使用者提供原 PC 游戏数据。项目与单独发行的《死亡空间》手机版区分开来。
 
-[R1.0.0 双端下载 / Android & iOS downloads](https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.0) · [R1.0.0 校验值](docs/versions/R1.0.0.json) · [开发记录与校验值](docs/versions/README.md) · [早期源码历史](docs/history.md) · [版本同步](docs/private-sync.md)
+[R1.0.2 双端下载 / Android & iOS downloads](https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.2) · [R1.0.2 校验值](docs/versions/R1.0.2.json) · [开发记录与校验值](docs/versions/README.md) · [早期源码历史](docs/history.md) · [版本同步](docs/private-sync.md)
 
-**R1.0.0 正式版**　Android 和 iOS 统一为 **1.0.0（95）**。首次启动请阅读 5 秒并确认。Android 花屏时，在「游戏设置 → 画面 → 故障排查」选择「4 · 有序上传」，仍卡顿再试 2、3 档。延续上一版的触屏灵敏度大幅调整，转得过快可选标准或原版。[更新说明与日志导出](docs/versions/r1.0.0-release-notes.md)
+**R1.0.2 正式版**　Android 和 iOS 均为 **1.0.2（97）**。Android 修复 DV 在无重力中举枪后开火键消失的问题。iOS 改进交互、虚拟手柄切换、实体手柄右摇杆和移动时的陀螺仪。**本版本没有额外图形修复。** [更新说明与日志导出](docs/versions/r1.0.2-release-notes.md)
 
 ## 上游与致谢
 
@@ -24,7 +24,7 @@
 
 安装 ARM64 APK，启动 **DeadSpace2Port**，选择包含 DAT 文件和 `movies` 的 `game` 文件夹。启动器支持导入游戏数据、存档管理、诊断导出、中文和 English 切换。更新时直接覆盖安装同一应用 ID。
 
-**Android 黑屏复测**　确认首页显示 **1.0.0 (95)**，沿用原画质启动。还有声音但画面全黑时，两秒内按两次系统返回，点「导出诊断包」，选本次运行并「保存到下载」。请在再次启动前私下发送 `DS2-log-*.zip`，附机型、系统、时间及黑屏阶段。
+**Android 黑屏复测**　确认首页显示 **1.0.2 (97)**，沿用原画质启动。还有声音但画面全黑时，两秒内按两次系统返回，点「导出诊断包」，选本次运行并「保存到下载」。请在再次启动前私下发送 `DS2-log-*.zip`，附机型、系统、时间及黑屏阶段。
 
 **游戏震动**　Android 首页可开关，默认关闭。在「游戏设置 → 震动」调节强度和输出。掌机无震感时试「仅机身」，先测试再保存。
 
@@ -48,11 +48,11 @@
 
 [Latter_Brilliant compat 中文操作图与交互指南](docs/controls/README.md#中文)
 
-按键 JSON、游戏存档和诊断报告的详细步骤见 [R1.0.0 中文指南](docs/versions/r1.0.0-guide.zh-Hans.md) 和 [R1.0.0 English guide](docs/versions/r1.0.0-guide.en.md)。
+按键 JSON、游戏存档和诊断报告的详细步骤见 [R1.0.2 中文指南](docs/versions/r1.0.2-guide.zh-Hans.md) 和 [R1.0.2 English guide](docs/versions/r1.0.2-guide.en.md)。
 
 ## English
 
-**R1.0.0 Official Release** Both apps use **1.0.0 (95)**. Read the first-play tips for five seconds and confirm once. For Android graphics corruption, open **Game settings → Video → Troubleshooting** and try **4 · Ordered**. If it stutters, compare modes 2 and 3. The more responsive touch controls from R0.9.6 remain available. Choose Standard or Original if Boosted feels too fast.
+**R1.0.2 Official Release** Both apps are **1.0.2 (97)**. Android restores the DV fire button while aiming in zero-G flight. iOS improves interaction, virtual gamepad switching, right-stick input and gyro aim while moving. **This release contains no additional graphics fixes.** [Release notes](docs/versions/r1.0.2-release-notes.md)
 
 ### Official game data and installation
 
@@ -64,7 +64,7 @@ The port depends on function locations and data layouts from supported official 
 
 ### Android troubleshooting
 
-**Black screen** Check for **1.0.0 (95)** and keep your existing settings. If you hear audio but have no picture, press Back twice within two seconds. Tap **Export diagnostics**, select that session and tap **Downloads** before starting another game. Send `DS2-log-*.zip` privately with the phone model, OS, time and affected stage.
+**Black screen** Check for **1.0.2 (97)** and keep your existing settings. If you hear audio but have no picture, press Back twice within two seconds. Tap **Export diagnostics**, select that session and tap **Downloads** before starting another game. Send `DS2-log-*.zip` privately with the phone model, OS, time and affected stage.
 
 **Game vibration** The Android home switch defaults to off. Open **Game settings → Rumble** to choose the output and strength. On handhelds try **Device only**, test the pulse and save.
 
@@ -88,4 +88,4 @@ The Save Manager imports and exports raw `.deadspace2saved` files. Android also 
 
 [Latter_Brilliant compat quick reference and interactive guide](docs/controls/README.md#english)
 
-See the [R1.0.0 English guide](docs/versions/r1.0.0-guide.en.md) and [known issues and log export](docs/versions/r1.0.0-release-notes.md#known-issues-and-diagnostic-reports).
+See the [R1.0.2 English guide](docs/versions/r1.0.2-guide.en.md) and [known issues and log export](docs/versions/r1.0.2-release-notes.md#known-issues-and-diagnostic-reports).

@@ -1,42 +1,42 @@
 {
   "format": 1,
   "android": {
-    "version": "1.0.0",
-    "tag": "R1.0.0",
-    "asset": "SomJs-DS2-Android-arm64-1.0.0.apk",
-    "titleZh": "R1.0.0 正式版",
-    "titleEn": "R1.0.0 Official Release",
-    "url": "https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.0",
+    "version": "1.0.2",
+    "tag": "R1.0.2",
+    "asset": "SomJs-DS2-Android-arm64-1.0.2.apk",
+    "titleZh": "R1.0.2 正式版",
+    "titleEn": "R1.0.2 Official Release",
+    "url": "https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.2",
     "notesZh": [
-      "双端应用版本和构建号统一为 1.0.0（95）。首次启动请阅读 5 秒并确认一次。",
-      "默认 SMAA 1×，关闭可减轻发热和卡顿。可在游戏设置中切换操作方式、导出诊断。",
-      "画面 → 故障排查新增缓冲区选项。花屏先试 4 有序上传，卡顿再试 2 同步映射、3 中转上传。原「开」保留为 4。"
+      "本版本没有额外图形修复。Android 和 iOS 均为 1.0.2（97）。",
+      "修复 DV 机小巧思无重力飞行中举枪后开火键消失、点按无效的问题。默认位置和自定义位置均可开火或投掷。",
+      "飞行中仍禁用近战和踩踏，保留原有隐藏和念力持物锁定设置。"
     ],
     "notesEn": [
-      "Both apps use version 1.0.0 (95). Read the first-play tips for five seconds and confirm once.",
-      "SMAA 1× remains the default. Turning it off may reduce heat and stutter. Game settings includes controls and diagnostic export.",
-      "Video → Troubleshooting adds buffer options. Try 4 Ordered for corruption, then 2 Sync map and 3 Staged for stutter. The previous On setting maps to 4."
+      "This release contains no additional graphics fixes. Both apps are version 1.0.2 (97).",
+      "DV Compact restores Fire and Launch while aiming in zero-G flight. The button works at its default and customized positions.",
+      "Melee and stomp stay disabled in flight. Hidden controls and Kinesis lock keep their existing behavior."
     ],
-    "notes": "Both apps use version 1.0.0 (95). Read the first-play tips for five seconds and confirm once. SMAA 1× remains the default. Turning it off may reduce heat and stutter. Game settings includes controls and diagnostic export. Video → Troubleshooting adds buffer options. Try 4 Ordered for corruption, then 2 Sync map and 3 Staged for stutter. The previous On setting maps to 4."
+    "notes": "This release contains no additional graphics fixes. Both apps are version 1.0.2 (97). DV Compact restores Fire and Launch while aiming in zero-G flight. The button works at its default and customized positions. Melee and stomp stay disabled in flight. Hidden controls and Kinesis lock keep their existing behavior."
   },
   "ios": {
-    "version": "1.0.0",
-    "tag": "R1.0.0",
-    "asset": "SomJs-DS2-arm64-iOS-1.0.0-R1.0.0-LC.ipa",
-    "titleZh": "R1.0.0 正式版",
-    "titleEn": "R1.0.0 Official Release",
-    "url": "https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.0",
+    "version": "1.0.2",
+    "tag": "R1.0.2",
+    "asset": "SomJs-DS2-arm64-iOS-1.0.2-R1.0.2-LC.ipa",
+    "titleZh": "R1.0.2 正式版",
+    "titleEn": "R1.0.2 Official Release",
+    "url": "https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.2",
     "notesZh": [
-      "双端应用版本和构建号统一为 1.0.0（95）。首次启动请阅读 5 秒并确认一次。",
-      "默认 SMAA 1×，关闭可减轻发热和卡顿。可在游戏设置中切换操作方式、导出诊断。",
-      "可在「游戏设置」或「帮助与日志」导出诊断。更新检查支持新版发行标签。"
+      "本版本没有额外图形修复。Android 和 iOS 均为 1.0.2（97）。",
+      "SomJs 和 DV 在角色状态短暂失效时也能轻点交互、切换虚拟手柄。改善实体手柄右摇杆小幅斜推和漏报。",
+      "举枪并持续转动手机时，推到疾跑区可保持瞄准。想边走边用陀螺仪转向，请选「游玩全程」。"
     ],
     "notesEn": [
-      "Both apps use version 1.0.0 (95). Read the first-play tips for five seconds and confirm once.",
-      "SMAA 1× remains the default. Turning it off may reduce heat and stutter. Game settings includes controls and diagnostic export.",
-      "Use Share Logs in Game Settings or Help & Logs. The update check supports the new release tags."
+      "This release contains no additional graphics fixes. Both apps are version 1.0.2 (97).",
+      "SomJs and DV accept Interact taps and virtual gamepad switching during brief gaps in character data. Improved small diagonal right-stick inputs and missed updates.",
+      "Keep aiming when starting a sprint while turning the phone. Select During gameplay to use the gyro while walking with your weapon lowered."
     ],
-    "notes": "Both apps use version 1.0.0 (95). Read the first-play tips for five seconds and confirm once. SMAA 1× remains the default. Turning it off may reduce heat and stutter. Game settings includes controls and diagnostic export. Use Share Logs in Game Settings or Help & Logs. The update check supports the new release tags."
+    "notes": "This release contains no additional graphics fixes. Both apps are version 1.0.2 (97). SomJs and DV accept Interact taps and virtual gamepad switching during brief gaps in character data. Improved small diagonal right-stick inputs and missed updates. Keep aiming when starting a sprint while turning the phone. Select During gameplay to use the gyro while walking with your weapon lowered."
   },
   "profiles": [
     {

@@ -6,7 +6,7 @@ from pathlib import Path
 import plistlib
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
-from latter_brilliant_guide import NAME as GUIDE, offline_page
+from latter_brilliant_guide import offline_page
 from package_ios_i13 import APP, ROOT, checksums, entry
 from package_r085 import guide
 from package_r093 import (ANDROID_CERT, checked_entry, macho_uuid, read_verified,
@@ -17,6 +17,7 @@ RELEASE = json.loads((ROOT / "work/r100/version.json").read_bytes())
 VERSION, BUILD = RELEASE["version"], RELEASE["build"]
 TAG = "R" + VERSION
 require((TAG, BUILD) == ("R1.0.0", 95), "Release coordinates")
+GUIDE = f"DS2-{TAG}-Latter-Brilliant"
 DOCS = ROOT / "docs/versions"
 APK = f"SomJs-DS2-Android-arm64-{VERSION}.apk"
 IPA = f"SomJs-DS2-arm64-iOS-{VERSION}-{TAG}-LC.ipa"
