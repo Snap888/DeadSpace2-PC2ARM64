@@ -1,5 +1,11 @@
 # 版本记录
 
+## R1.0.4 正式版
+
+Android 和 iOS 均为 **1.0.4（100）**。实体手柄右摇杆现在可以单独调死区，默认保留原版手感。轻推起转慢时先试 12%，松手会漂移就调高。 本次没有额外图形修复。
+
+[双端下载](https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.4) · [校验值](R1.0.4.json) · [更新说明与日志导出](r1.0.4-release-notes.md) · [中文指南](r1.0.4-guide.zh-Hans.md) · [English guide](r1.0.4-guide.en.md) · [Latter_Brilliant 操作图](../controls/README.md) · [构建与验证](../../work/r104/README.md)
+
 ## R1.0.3 正式版
 
 Android 和 iOS 均为 **1.0.3（99）**。Android 新增缓冲档位 5–13 和可手动开启的 Vulkan（ANGLE）后端。画面正常的玩家保留现有设置即可。iOS 仅同步版本。

@@ -86,7 +86,7 @@ def check_remote():
     repository()
 
 
-# Reviewed, text-only control illustrations, R0.9.4 through R1.0.3, in order.
+# Reviewed, text-only control illustrations, R0.9.4 through R1.0.4, in order.
 # Any artwork or version change needs its own reviewed digest.
 CONTROL_ART = {
     "docs/controls/latter-brilliant.en.svg": {
@@ -96,6 +96,7 @@ CONTROL_ART = {
         "c92787397377489a4e0e8995d142adc3e5fc5b04ddfb156b75b5bbd6a2ef1d15",
         "b656f99d342035854e52b731d222629fce58d5369fd6f05100551fab1ce9f027",
         "09bd7abd658eccff8dd15ae89aade1f16cbe39ad4773c07b4ec0903488e31364",
+        "2b750d84e42fef3617a970e70125d83b83f513b78f06973c0b4718789589cb18",
     },
     "docs/controls/latter-brilliant.zh-Hans.svg": {
         "7a8f38f36522ec0bff94ec6c05474602bf6f099327bcdc9699c8f00977a66d2d",
@@ -104,6 +105,7 @@ CONTROL_ART = {
         "4f78afc732f5daca41732eadf47296d77eadd60374098717e3cafbbfb2180862",
         "863480d1d442e53274c04018905a115440a5d68c3cf79e51dc954ec6731d5d2e",
         "b8b7c7a4333249884f788aa69f0221a39bb2748d656714f8e5b84ab1c7bdb43c",
+        "13bbc2fb2ed8a724c487676ca597367f93b7cf189ac2c41a67f5910db44585c8",
     },
 }
 

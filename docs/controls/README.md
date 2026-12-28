@@ -1,6 +1,6 @@
 # Latter_Brilliant compat
 
-[中文一图版 PNG](https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/download/R1.0.3/DS2-R1.0.3-Latter-Brilliant.zh-Hans.png) · [English PNG](https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/download/R1.0.3/DS2-R1.0.3-Latter-Brilliant.en.png) · [离线交互指南 / Offline interactive guide](https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/download/R1.0.3/DS2-R1.0.3-Latter-Brilliant.html)
+[中文一图版 PNG](https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/download/R1.0.4/DS2-R1.0.4-Latter-Brilliant.zh-Hans.png) · [English PNG](https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/download/R1.0.4/DS2-R1.0.4-Latter-Brilliant.en.png) · [离线交互指南 / Offline interactive guide](https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/download/R1.0.4/DS2-R1.0.4-Latter-Brilliant.html)
 
 ## 中文
 
@@ -12,7 +12,7 @@
 
 下载 HTML 后用浏览器打开，切换左上角的四种状态，查看对应动作和按键示意。页面支持中英切换，可离线查看。设备比例和安全区域会影响实际按键位置。陀螺仪可用于转向和瞄准，默认关闭。开启「念力持物锁定」后，吸住物体时用念力键投掷，普通右侧触摸只转镜头。
 
-[安装、导入、存档及黑屏复测](../versions/r1.0.3-guide.zh-Hans.md) · [R1.0.3 正式版](https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.3)
+[安装、导入、存档及黑屏复测](../versions/r1.0.4-guide.zh-Hans.md) · [R1.0.4 正式版](https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.4)
 
 ## English
 
@@ -24,4 +24,4 @@ On **Android**, open **Game settings → Controls → Control scheme**. On **iOS
 
 Open the downloaded HTML in a browser to preview each of the four states. You can switch languages and read the guide offline. The actual button positions vary with your screen and safe areas. Gyroscope aiming is optional and off by default. With Kinesis lock on, use Throw on the Kinesis button. Other right-side touches only turn the camera.
 
-[Installation, imports, saves and black-screen checks](../versions/r1.0.3-guide.en.md) · [R1.0.3 Official Release](https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.3)
+[Installation, imports, saves and black-screen checks](../versions/r1.0.4-guide.en.md) · [R1.0.4 Official Release](https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.4)

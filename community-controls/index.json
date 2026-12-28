@@ -1,40 +1,42 @@
 {
   "format": 1,
   "android": {
-    "version": "1.0.3",
-    "tag": "R1.0.3",
-    "asset": "SomJs-DS2-Android-arm64-1.0.3.apk",
-    "titleZh": "R1.0.3 正式版",
-    "titleEn": "R1.0.3 Official Release",
-    "url": "https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.3",
+    "version": "1.0.4",
+    "tag": "R1.0.4",
+    "asset": "SomJs-DS2-Android-arm64-1.0.4.apk",
+    "titleZh": "R1.0.4 正式版",
+    "titleEn": "R1.0.4 Official Release",
+    "url": "https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.4",
     "notesZh": [
-      "1.0.3（99）保留原有设置。画面正常的玩家无需调整，默认仍为系统 GLES。",
-      "「游戏设置 → 画面 → 故障排查」新增缓冲档位 5–13 和可选的 Vulkan（ANGLE，实验性）。",
-      "若 4 档画面正常但卡顿，可保持 4 档，只切换渲染后端对比。请确认启动提示并分别导出诊断包。骁龙 865 的效果待实机验证。"
+      "1.0.4（100）新增「游戏设置 → 操控 → 实体手柄右摇杆死区」。默认关闭，保留原版手感。",
+      "轻推起转慢可先试 12%，松手漂移就调高。滑条范围 0–40%，精度 0.1%，加减每次调 1 个百分点。保存后下次启动生效。",
+      "打开状态诊断悬浮窗后，日志增加手柄事件送达与游戏读取计时。本次没有额外图形修复。"
     ],
     "notesEn": [
-      "1.0.3 (99) keeps saved settings and defaults to System GLES. If your picture is clean, no changes are needed.",
-      "Game settings → Video → Troubleshooting adds modes 5–13 and optional Vulkan (ANGLE, experimental).",
-      "If mode 4 looks good but stutters, compare both backends in mode 4. Check the startup message and export each run separately. Snapdragon 865 results are pending."
+      "1.0.4 (100) adds Game settings → Controls → Controller right stick dead zone. The original response is the default.",
+      "Try 12% for a lighter start. Raise it if the camera drifts. The slider spans 0–40% in 0.1% steps. Tap − or + to adjust by one percentage point. Save and start the game again.",
+      "Enabling the state diagnostic overlay adds controller event and polling timings to the log. No graphics changes in this release."
     ],
-    "notes": "1.0.3 (99) keeps saved settings and defaults to System GLES. If your picture is clean, no changes are needed. Game settings → Video → Troubleshooting adds modes 5–13 and optional Vulkan (ANGLE, experimental). If mode 4 looks good but stutters, compare both backends in mode 4. Check the startup message and export each run separately. Snapdragon 865 results are pending."
+    "notes": "1.0.4 (100) adds Game settings → Controls → Controller right stick dead zone. The original response is the default. Try 12% for a lighter start. Raise it if the camera drifts. The slider spans 0–40% in 0.1% steps. Tap − or + to adjust by one percentage point. Save and start the game again. Enabling the state diagnostic overlay adds controller event and polling timings to the log. No graphics changes in this release."
   },
   "ios": {
-    "version": "1.0.3",
-    "tag": "R1.0.3",
-    "asset": "SomJs-DS2-arm64-iOS-1.0.3-R1.0.3-LC.ipa",
-    "titleZh": "R1.0.3 正式版",
-    "titleEn": "R1.0.3 Official Release",
-    "url": "https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.3",
+    "version": "1.0.4",
+    "tag": "R1.0.4",
+    "asset": "SomJs-DS2-arm64-iOS-1.0.4-R1.0.4-LC.ipa",
+    "titleZh": "R1.0.4 正式版",
+    "titleEn": "R1.0.4 Official Release",
+    "url": "https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.4",
     "notesZh": [
-      "iOS 同步至 1.0.3（99）。本次运行代码与 R1.0.2 相同。",
-      "新增 Vulkan 和缓冲档位仅适用于 Android。已在使用 R1.0.2 的 iOS 玩家可以跳过本次更新。"
+      "1.0.4（100）新增「游戏设置 → 实体手柄 → 右摇杆死区」。默认关闭，保留原版手感。",
+      "轻推起转慢可先试 12%，松手漂移就调高。滑条范围 0–40%，精度 0.1%，加减每次调 1 个百分点。保存后下次启动生效。",
+      "关闭开关可恢复原版并保留上次调好的数值。本次没有额外图形修复。"
     ],
     "notesEn": [
-      "iOS moves to 1.0.3 (99) with the same runtime code as R1.0.2.",
-      "The new Vulkan and buffer options are Android-only. If you already use R1.0.2 on iOS, you can skip this update."
+      "1.0.4 (100) adds Game Settings → Physical Controller → Right stick dead zone. The original response is the default.",
+      "Try 12% for a lighter start. Raise it if the camera drifts. The slider spans 0–40% in 0.1% steps. Tap − or + to adjust by one percentage point. Save and start the game again.",
+      "Turn the switch off to restore the original response and keep your custom value. No graphics changes in this release."
     ],
-    "notes": "iOS moves to 1.0.3 (99) with the same runtime code as R1.0.2. The new Vulkan and buffer options are Android-only. If you already use R1.0.2 on iOS, you can skip this update."
+    "notes": "1.0.4 (100) adds Game Settings → Physical Controller → Right stick dead zone. The original response is the default. Try 12% for a lighter start. Raise it if the camera drifts. The slider spans 0–40% in 0.1% steps. Tap − or + to adjust by one percentage point. Save and start the game again. Turn the switch off to restore the original response and keep your custom value. No graphics changes in this release."
   },
   "profiles": [
     {

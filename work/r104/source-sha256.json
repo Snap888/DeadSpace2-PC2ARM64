@@ -1,0 +1,80 @@
+{
+  "from": "R1.0.3",
+  "to": "R1.0.4",
+  "appVersion": "1.0.4",
+  "androidBuild": 100,
+  "iosBuild": 100,
+  "patches": {
+    "android-launcher.patch": {
+      "sha256": "820a4491088985d34d51a8a562daf69385feb98cd3f8d6c185ca90d530968a32",
+      "files": {
+        "ds2-settings.json": {
+          "before": "ebcb03be25c5740fe2ebfe6e53deda4ab36e159fdefefb483f56b830493e6add",
+          "after": "144b274829b46f262fe41f5f39ff88053af9fa8608041d27c150f4e532498613"
+        },
+        "src/Diagnostics.java": {
+          "before": "5771095041d183c587485633c3d53192586c60d6919dc5f5f4e20a8cf40c1a09",
+          "after": "eb3c2bb502de5f5089e1e7a56e43a931dccdd06aaefce0ceeb2f76ca66e1daf8"
+        },
+        "src/GameActivity.java": {
+          "before": "3a778b51139b973bb9bc499160a2465ebbcbb3be07dd46257fc5decf4dc8677d",
+          "after": "2884c546680950aa7030b73d4e44f677ed09aff1d4f34e770c4bd6ccdc19c43c"
+        },
+        "src/HardwarePad.java": {
+          "before": "94412272896689c59c321e3c61889a3e8f4645d6363297e389a349cc1cddc88b",
+          "after": "2e0c6675be69523b54a70e7fbd055d23e6a40e8cf307050ba7c68192b66b5f99"
+        },
+        "src/LauncherSettings.java": {
+          "before": "2f68f6a424e9d2ae780fdd47cdcd9986d3a7f26b4e3b2bbb4961462cf94608aa",
+          "after": "31d38f146c749ac111daea20f7bba99351bfa5f8328f59eabb7ec60754a6f5f6"
+        },
+        "src/PadDeadzone.java": {
+          "before": null,
+          "after": "8aef8a4bf65f84f9c142acb5176259bbf670c55ab5bb51789419b89958dcf828"
+        },
+        "src/RunWatch.java": {
+          "before": "0a83273a24b49d4ec3f122455064b0e328620b0666307ff4a9dc89dcc8eea0ef",
+          "after": "42fb6b15d36a1bded61e3b9759b9a269302aa4992c9376b78319517346a2d853"
+        },
+        "src/UiLang.java": {
+          "before": "4edf8d99109d2202a433b0c228da27de8fc79d6aa00be46ab4b9cf04daed61b5",
+          "after": "f22378dfd0b22337cbe3c98a5c790d5d83f607f91f95a638661fa0478054521a"
+        }
+      }
+    },
+    "android-host.patch": {
+      "sha256": "6795e524bff832a3d580cdb88e80df6a86ca43f5bb800e0e22cf221a49b099d6",
+      "files": {
+        "input.c": {
+          "before": "0a0d07fe6fee1e3b5d2f65c6fd949635d07180fdffdb106b585b8f65c21cae4c",
+          "after": "d37ace224be163fa266222da9891e61b75ac8e90d207f334674e54bc0c540bf7"
+        }
+      }
+    },
+    "ios-host.patch": {
+      "sha256": "581dcc2b906adcf807924643272ffb36af15b259e9c4e8a114f235ab8cdb675e",
+      "files": {
+        "ios/DS2Preferences.m": {
+          "before": "ce9a4f7f88b57117b24c71f9e5381358a5de9dafd9662d63865f28fd99736f43",
+          "after": "6ebde823fa827c2872d2a5167dee9e82734d0dee6a38490a1d8efd2f8abb5837"
+        },
+        "ios/Info.plist": {
+          "before": "c956ac2ecdbc52d6bec5e199eb5c80eb5caaac35bc9d6b6e27374a157c22d39d",
+          "after": "3e1d4c2d17d3a18d47da73e4e83bc901eb405aab7713e93c4b8b4ec5587c22d6"
+        },
+        "ios/ds2-help.en.txt": {
+          "before": "4c7a2ded348feb14e4a62592822e22aea9fee93017a5504fb7f6939e49bb2535",
+          "after": "4ee21fd28145f42062588b3a5b0ece66b5c44a70aa3b75b24c7d4ddeea88a21a"
+        },
+        "ios/ds2-help.zh.txt": {
+          "before": "c94cc4e8c0ce08a5d64b9e382fe69ddcb2e11a99c10a83870570b1911076ed0e",
+          "after": "a87418590713479d38e1e184d7e2d582917961b60c2350768dd4aa5fa2d4c912"
+        },
+        "ios/ios_main.m": {
+          "before": "fe5dc8bebc938f7f5d101921f4fab26eb9d2da54f439a84d9731c7918c53175c",
+          "after": "5ad65d5d6fa4f15d60c4c4a9347b4e9c63dc6bc1e04a46962122ea78a3976d61"
+        }
+      }
+    }
+  }
+}

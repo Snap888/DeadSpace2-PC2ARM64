@@ -1,0 +1,104 @@
+--- a/input.c
++++ b/input.c
+@@ -7,6 +7,7 @@
+ #include "ds2_swipe.h"
+ #include "ds2_touch_look.h"
+ #include <math.h>
++#include <stdio.h>
+ #ifdef PORT_ANDROID_APP
+ #include <jni.h>
+ #endif
+@@ -1184,8 +1185,48 @@
+     if (++n<=12) void_log("[look88] aim n=%u dx=%.5f dy=%.5f",n,d.yaw,d.pitch);
+ }
+ 
++/* PAD100_BEGIN. Access under input_lock only. No I/O or allocation on render/input threads.
++ * age comes from getEventTime()/SystemClock.uptimeMillis(). Native wait is monotonic.
++ * The two distributions deliberately have different denominators. */
++struct pad_clock100 {
++    uint64_t events, invalid, age_sum, age_max;
++    uint64_t polls, overwritten, cancelled, wait_sum, wait_max, pending;
++    int zone;
++};
++static struct pad_clock100 pad_clock100;
++static void pad_event100(int ms,int zone) {
++    struct pad_clock100 *p=&pad_clock100;
++    if(ms==-1)return; /* legacy delivery or a key event, no motion timestamp */
++    if(ms==-2){ if(p->pending){p->cancelled++;p->pending=0;}return; }
++    if(p->pending)p->overwritten++;
++    p->zone=zone;
++    p->pending=void_monotonic_ns();
++    if(ms<0||ms>60000){p->invalid++;return;}
++    p->events++; p->age_sum+=(uint64_t)ms;
++    if((uint64_t)ms>p->age_max)p->age_max=(uint64_t)ms;
++}
++static void pad_poll100(void){
++    struct pad_clock100 *p=&pad_clock100;
++    if(!p->pending)return;
++    uint64_t now=void_monotonic_ns();
++    if(now>=p->pending){
++        uint64_t us=(now-p->pending)/1000u;
++        p->polls++;p->wait_sum+=us;
++        if(us>p->wait_max)p->wait_max=us;
++    }else p->cancelled++;
++    p->pending=0;
++}
++static void pad_format100(char *dest,size_t size,const struct pad_clock100 *p){
++    snprintf(dest,size,"pad100 rightDeadzoneTenths=%d motion=%llu invalid=%llu deliverySumMs=%llu deliveryMaxMs=%llu firstPoll=%llu waitSumUs=%llu waitMaxUs=%llu replaced=%llu cancelled=%llu pending=%d\n",
++        p->zone,(unsigned long long)p->events,(unsigned long long)p->invalid,
++        (unsigned long long)p->age_sum,(unsigned long long)p->age_max,(unsigned long long)p->polls,
++        (unsigned long long)p->wait_sum,(unsigned long long)p->wait_max,(unsigned long long)p->overwritten,
++        (unsigned long long)p->cancelled,p->pending!=0);
++}
++/* PAD100_END */
++
+ static int pad_set(int present, uint32_t buttons, uint32_t left_trigger, uint32_t right_trigger,
+-                   int lx, int ly, int rx, int ry)
++                   int lx, int ly, int rx, int ry,int age_ms,int zone)
+ {
+     if (buttons > 0xFFFFu || left_trigger > 255 || right_trigger > 255 || lx < -32768 || lx > 32767 ||
+         ly < -32768 || ly > 32767 || rx < -32768 || rx > 32767 || ry < -32768 || ry > 32767) return 0;
+@@ -1203,6 +1244,7 @@
+     pad_present = present != 0; pad_buttons = (uint16_t)buttons;
+     pad_left_trigger = (uint8_t)left_trigger; pad_right_trigger = (uint8_t)right_trigger;
+     pad_lx = (int16_t)lx; pad_ly = (int16_t)ly; pad_rx = (int16_t)rx; pad_ry = (int16_t)ry;
++    pad_event100(shown?age_ms:-2,zone);
+     pthread_mutex_unlock(&input_lock);
+     return shown;
+ }
+@@ -1264,6 +1306,7 @@
+         int transient = 0;
+         if (physical) {
+             if (pad_rx || pad_ry) { rx = pad_rx; ry = pad_ry; }
++            pad_poll100();
+             buttons |= pad_buttons | pad_pressed;
+             left = pad_left_trigger > pad_left_peak ? pad_left_trigger : pad_left_peak;
+             right = pad_right_trigger > pad_right_peak ? pad_right_trigger : pad_right_peak;
+@@ -1513,8 +1556,25 @@
+ {
+     (void)env; (void)cls;
+     return pad_set(present != JNI_FALSE, (uint32_t)buttons, (uint32_t)left_trigger, (uint32_t)right_trigger,
+-                   lx, ly, rx, ry) ? JNI_TRUE : JNI_FALSE;
+-}
++                   lx, ly, rx, ry, (present && (buttons||left_trigger||right_trigger||lx||ly||rx||ry))?-1:-2, -1) ? JNI_TRUE : JNI_FALSE;
++}
++JNIEXPORT jboolean JNICALL PORT_JNI(GameActivity, nativeGamepadMotion)(JNIEnv *env,jobject self,
++    jint buttons,jint left_trigger,jint right_trigger,jint lx,jint ly,jint rx,jint ry,jint age,jint zone) {
++    (void)env; (void)self;
++    return pad_set(1,(uint32_t)buttons,(uint32_t)left_trigger,(uint32_t)right_trigger,
++                   lx,ly,rx,ry,age,zone) ? JNI_TRUE : JNI_FALSE;
++}
++JNIEXPORT jstring JNICALL PORT_JNI(GameActivity, nativePadReport)(JNIEnv *env,jclass cls,jboolean reset) {
++    (void)cls;
++    pthread_mutex_lock(&input_lock);
++    struct pad_clock100 copy=pad_clock100;
++    if(reset)pad_clock100=(struct pad_clock100){0};
++    pthread_mutex_unlock(&input_lock);
++    if(reset||(!copy.events&&!copy.invalid))return NULL;
++    char line[416];pad_format100(line,sizeof(line),&copy);
++    return (*env)->NewStringUTF(env,line);
++}
++
+ JNIEXPORT void JNICALL PORT_JNI(GameActivity, nativeTouchReset)(JNIEnv *env, jclass cls)
+ {
+     (void)env; (void)cls; void_input_touch_reset();

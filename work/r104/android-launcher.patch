@@ -1,0 +1,331 @@
+--- a/ds2-settings.json
++++ b/ds2-settings.json
+@@ -1017,7 +1017,7 @@
+         "开"
+       ],
+       "default": 0,
+-      "note": "显示场景、S5、输入和存档状态，仅用于诊断，不影响游戏逻辑。",
++      "note": "显示场景、S5、输入与存档状态，并在本地日志中汇总手柄事件送达和游戏读取耗时。",
+       "game": "",
+       "kind": "bool",
+       "marker": false,
+--- a/src/Diagnostics.java
++++ b/src/Diagnostics.java
+@@ -36,7 +36,7 @@
+     private static String profile(Context c){
+         SharedPreferences p=c.getSharedPreferences("ds2.launcher.34",Context.MODE_PRIVATE);
+         StringBuilder s=new StringBuilder("stored");
+-        for(String k:new String[]{"resolution","fps","supersample","fxaa","sharpen","fontScale","vsync","mode","autoRefresh","renderBackend","bufferCompat","stripeProbe","directLook","gyroMode","gyroSpeed","sensitivity","aimSensitivity","flightSensitivity","kinesisSensitivity","kinesisLock","invertX","invertY","Blur","ActorMotionBlur","DoF","Distortion","Bloom","Glow","Flare","Shadows","ShaderQuality","rumbleEnabled","rumbleMode","rumbleStrength"}) {
++        for(String k:new String[]{"resolution","fps","supersample","fxaa","sharpen","fontScale","vsync","mode","autoRefresh","renderBackend","bufferCompat","stripeProbe","directLook","gyroMode","gyroSpeed","sensitivity","aimSensitivity","flightSensitivity","kinesisSensitivity","kinesisLock","invertX","invertY","Blur","ActorMotionBlur","DoF","Distortion","Bloom","Glow","Flare","Shadows","ShaderQuality","rumbleEnabled","rumbleMode","rumbleStrength","padRightCustom","padRightTenths"}) {
+             Object v=p.getAll().get(k);
+             if(v instanceof Number || v instanceof Boolean)s.append(' ').append(k).append('=').append(v);
+         }
+--- a/src/GameActivity.java
++++ b/src/GameActivity.java
+@@ -29,6 +29,8 @@
+     private TouchPad pad;
+     private HardwarePad hardware;
+     private static native int nativeRumble();
++    static native String nativePadReport(boolean reset);
++    native boolean nativeGamepadMotion(int buttons,int lt,int rt,int lx,int ly,int rx,int ry,int ageMs,int zone);
+     native boolean nativeGamepad(boolean present,int buttons,int lt,int rt,int lx,int ly,int rx,int ry);
+     @Override public void onWindowFocusChanged(boolean focus){
+         super.onWindowFocusChanged(focus);
+@@ -188,6 +190,8 @@
+             finish();return;
+         }
+         RunWatch watch=Diagnostics.prepare(this,source.getParentFile(),source,extra,packs.severed);
++        boolean measurePad=config.value("stateOverlay")==1 && watch!=null;
++        if(measurePad){nativePadReport(true);watch.measurePad=true;}
+         guard.observe(watch);
+         nativeContent(extra != null, packs.severed, packs.anisotropy, packs.skipIntro, packs.fixInputHistory);
+         Log.i(TAG, "content " + packs.describe() + " overlay=" + extra);
+@@ -254,7 +258,7 @@
+         if (pad instanceof SomPad)
+             ((SomPad)pad).setDiagnosticOverlay(config.value("stateOverlay") == 1);
+         hardware=new HardwarePad(this,content,pad,config.value("mode")==GamepadState.MODE,
+-                new GameRumble(this,config,watch,GameActivity::nativeRumble));
++                new GameRumble(this,config,watch,GameActivity::nativeRumble),config.readPadDeadzone().active(),measurePad);
+         setContentView(content);
+         if(hasWindowFocus())hardware.resume();
+         hideSystemUi();
+--- a/src/HardwarePad.java
++++ b/src/HardwarePad.java
+@@ -19,7 +19,8 @@
+     private final GameActivity host;
+     private final FrameLayout root;
+     private final TouchPad touch;
+-    private final boolean only;
++    private final boolean only,measurePad;
++    private final int deadzone;
+     private final InputManager manager;
+     private final GameRumble rumble;
+     private final GamepadState state=new GamepadState();
+@@ -28,7 +29,8 @@
+     boolean returning;
+     private Toast warning;
+ 
+-    HardwarePad(GameActivity game,FrameLayout content,TouchPad pad,boolean pure,GameRumble motor){
++    HardwarePad(GameActivity game,FrameLayout content,TouchPad pad,boolean pure,GameRumble motor,int zone,boolean measure){
++        deadzone=zone;measurePad=measure;
+         rumble=motor;
+         host=game;root=content;touch=pad;only=pure;
+         manager=host.getSystemService(InputManager.class);
+@@ -150,9 +152,12 @@
+         return true;
+     }
+     private boolean accept(int id){return live&&!returning&&(owner==null||owner==id);}
+-    private void send(int id){
++    private void send(int id){send(id,-1);}
++    private void send(int id,int ageMs){
+         if(owner==null&&!state.active())return;
+-        boolean ok=host.nativeGamepad(true,state.buttons(),state.lt(),state.rt(),state.lx,state.ly,state.rx,state.ry);
++        boolean ok=measurePad
++            ?host.nativeGamepadMotion(state.buttons(),state.lt(),state.rt(),state.lx,state.ly,state.rx,state.ry,ageMs,deadzone)
++            :host.nativeGamepad(true,state.buttons(),state.lt(),state.rt(),state.lx,state.ly,state.rx,state.ry);
+         if(!ok){state.clear();return;}
+         if(owner!=null)return;
+         owner=id;
+@@ -171,7 +176,29 @@
+         if(r==null)return 0;
+         return GamepadState.axis(e.getAxisValue(a),r.getMin(),r.getMax(),r.getFlat(),trigger);
+     }
++    private void rightStick(MotionEvent e,InputDevice d){
++        int ax=AXIS_Z,ay=AXIS_RZ;
++        InputDevice.MotionRange a=range(d,ax),b=range(d,ay);
++        if(a==null){ax=AXIS_RX;a=range(d,ax);}
++        if(b==null){ay=AXIS_RY;b=range(d,ay);}
++        if(a==null||b==null||deadzone<0){
++            state.rx=axis(e,d,AXIS_Z,AXIS_RX,false);
++            state.ry=-axis(e,d,AXIS_RZ,AXIS_RY,false);
++            return;
++        }
++        float x=e.getAxisValue(ax),y=e.getAxisValue(ay);
++        if(!Float.isFinite(x)||!Float.isFinite(y)){state.rx=state.ry=0;return;}
++        int oldX=GamepadState.axis(x,a.getMin(),a.getMax(),a.getFlat(),false);
++        int oldY=-GamepadState.axis(y,b.getMin(),b.getMax(),b.getFlat(),false);
++        long pair=PadDeadzone.map(deadzone,oldX,oldY,
++                PadDeadzone.axis(x,a.getMin(),a.getMax()),-PadDeadzone.axis(y,b.getMin(),b.getMax()),
++                PadDeadzone.flat(x,a.getMin(),a.getMax(),a.getFlat()),PadDeadzone.flat(y,b.getMin(),b.getMax(),b.getFlat()));
++        state.rx=PadDeadzone.x(pair);
++        state.ry=PadDeadzone.y(pair);
++    }
++
+     boolean motion(MotionEvent e){
++        long age=measurePad?SystemClock.uptimeMillis()-e.getEventTime():0;
+         if(!e.isFromSource(InputDevice.SOURCE_JOYSTICK))return false;
+         if(!accept(e.getDeviceId()))return true;
+         if(e.getActionMasked()==MotionEvent.ACTION_CANCEL){release(true);return true;}
+@@ -179,11 +206,10 @@
+         if(d==null||e.getActionMasked()!=MotionEvent.ACTION_MOVE)return false;
+         state.lx=axis(e,d,AXIS_X,-1,false);
+         state.ly=-axis(e,d,AXIS_Y,-1,false);
+-        state.rx=axis(e,d,AXIS_Z,AXIS_RX,false);
+-        state.ry=-axis(e,d,AXIS_RZ,AXIS_RY,false);
++        rightStick(e,d);
+         state.triggers(axis(e,d,AXIS_LTRIGGER,AXIS_BRAKE,true),axis(e,d,AXIS_RTRIGGER,AXIS_GAS,true));
+         state.hat(e.getAxisValue(AXIS_HAT_X),e.getAxisValue(AXIS_HAT_Y));
+-        send(e.getDeviceId());
++        send(e.getDeviceId(),!measurePad?-1:age>=0&&age<=60000?(int)age:-3);
+         return true;
+     }
+ }
+--- a/src/LauncherSettings.java
++++ b/src/LauncherSettings.java
+@@ -126,6 +126,10 @@
+     void aaNoticeShown(){store.edit().putBoolean("smaa96Notice",false).apply();}
+     int value(String key){for(Field f:items)if(key.equals(f.id))return f.value();throw new IllegalArgumentException(key);}
+     private Field findField(String key){for(Field f:items)if(key.equals(f.id))return f;throw new IllegalArgumentException(key);}
++    PadDeadzone readPadDeadzone(){
++        java.util.Map<String,?> values=store.getAll();
++        return new PadDeadzone(values.get(PadDeadzone.CUSTOM),values.get(PadDeadzone.VALUE));
++    }
+     private static boolean launcherOnly(String id){
+         return id.equals("flightSensitivity")||id.equals("kinesisSensitivity")||id.equals("kinesisLock")
+             ||id.equals("directLook")||id.equals("gyroMode")||id.equals("gyroSpeed")||id.equals("stripeProbe")||id.equals("bufferCompat")||id.equals("renderBackend")||id.equals("aimSensitivity")||id.equals("stateOverlay")||id.equals("rumbleEnabled")
+@@ -207,6 +211,7 @@
+         @Override public void onCreate(Bundle state){
+             super.onCreate(state);
+             for(Field f:items)f.read(store);
++            zone=readPadDeadzone();
+             Window w=getWindow();w.setStatusBarColor(BG);w.setNavigationBarColor(BG);w.setBackgroundDrawableResource(android.R.color.transparent);
+             build();
+         }
+@@ -214,9 +219,68 @@
+             if(page>=3){page=page==4?2:0;build();}else dismiss();
+         }
+         @Override public void dismiss(){for(Field f:items)f.read(store);super.dismiss();}
++        // This draft is shared across the quick page and All Settings. Commit with Save only.
++        PadDeadzone zone=readPadDeadzone();
++        void padZoneRow(){
++            LinearLayout card=box(false),header=box(true),rail=box(true);
++            card.setBackground(LauncherStyle.action(app,TILE,EDGE,11));
++            card.setPadding(dp(15),dp(12),dp(15),dp(12));
++            String label=UiLang.t("实体手柄右摇杆死区","Controller right stick dead zone");
++            flex(header,text(label,16,TEXT,true),1,0);
++            TextView percent=text("",16,ACCENT,true);
++            percent.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);
++            percent.setPadding(dp(6),0,dp(8),0);header.addView(percent);
++            android.widget.Switch on=new android.widget.Switch(app);
++            LauncherStyle.toggle(on);
++            on.setMinHeight(dp(48));on.setMinWidth(dp(48));
++            on.setContentDescription(UiLang.t("自定义右摇杆死区","Customize right stick dead zone"));
++            on.setChecked(zone.enabled);header.addView(on);
++            line(card,header,0);
++            SeekBar bar=new SeekBar(app);
++            bar.setMax(PadDeadzone.MAX);bar.setKeyProgressIncrement(1);
++            bar.setMinimumHeight(dp(48));bar.setContentDescription(label);
++            bar.setThumbTintList(android.content.res.ColorStateList.valueOf(ACCENT));
++            bar.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
++            bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(EDGE));
++            Button less=button("−",()->bar.setProgress(Math.max(0,zone.tenths-10)),false);
++            Button more=button("+",()->bar.setProgress(Math.min(PadDeadzone.MAX,zone.tenths+10)),false);
++            less.setContentDescription(UiLang.t("减小一个百分点","Decrease by one percentage point"));
++            more.setContentDescription(UiLang.t("增大一个百分点","Increase by one percentage point"));
++            for(Button b:new Button[]{less,more}){
++                b.setTextSize(21);b.setPadding(0,0,0,0);
++                b.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));
++            }
++            rail.addView(less);flex(rail,bar,1,0);rail.addView(more);
++            line(card,rail,3);
++            line(card,text(UiLang.t("打开后可调 0–40%。轻推没反应可调低，松手漂移就调高。先试 12%。关闭恢复原版。",
++                "Adjust from 0 to 40%. Try 12%. Lower it for a lighter touch or raise it if the camera drifts. Switch off for the original response."),12,MUTED,false),6);
++            Runnable refresh=()->{
++                String current=zone.enabled?zone.percent():UiLang.t("原版","Original");
++                percent.setText(current);
++                bar.setContentDescription(label+"  "+current);
++                bar.setEnabled(zone.enabled);bar.setAlpha(zone.enabled?1f:.42f);
++                less.setEnabled(zone.enabled&&zone.tenths>0);
++                more.setEnabled(zone.enabled&&zone.tenths<PadDeadzone.MAX);
++                less.setAlpha(less.isEnabled()?1f:.42f);more.setAlpha(more.isEnabled()?1f:.42f);
++            };
++            bar.setProgress(zone.tenths);
++            bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
++                public void onStartTrackingTouch(SeekBar s){}
++                public void onStopTrackingTouch(SeekBar s){}
++                public void onProgressChanged(SeekBar s,int value,boolean user){
++                    if(!zone.enabled)return;
++                    zone.change(value);refresh.run();
++                }
++            });
++            on.setOnCheckedChangeListener((b,checked)->{zone.enabled=checked;refresh.run();});
++            refresh.run();
++            line(body,card,8);
++        }
++
+         void done(){
+             SharedPreferences.Editor edit=store.edit().putBoolean("layout39",true);
+             for(Field f:items)edit.putInt(f.id,f.value());
++            if(page==0||page==3)edit.putBoolean(PadDeadzone.CUSTOM,zone.enabled).putInt(PadDeadzone.VALUE,zone.tenths);
+             if(!edit.commit()){Toast.makeText(app,"保存失败，请检查空间",Toast.LENGTH_LONG).show();return;}
+             dismiss();updated.run();
+         }
+@@ -423,6 +487,7 @@
+         void controls(){
+             title(UiLang.section("操控"));
+             field(findField("mode"));
++            padZoneRow();
+             int mode=value("mode");
+             if(mode==GamepadState.MODE)
+                 paragraph(UiLang.t("请先连接手柄。两秒内连续返回两次会回到启动器，未保存的进度会丢失。",
+@@ -499,10 +564,12 @@
+                         String name=groups.optString(i);boolean started=false;
+                         for(Field f:items)if(f.displaySection().equals(UiLang.section(name))&&(page!=1||f.patch)){
+                             if(!started){title(UiLang.section(name));started=true;}field(f);
++                            if(page==3 && f.id.equals("mode"))padZoneRow();
+                         }
+                     }
+                     line(body,button(page==1?UiLang.t("恢复补丁默认值","Reset patch options"):UiLang.t("恢复全部默认值","Reset all settings"),()->{
+                         for(Field f:items)if(page!=1||f.patch)f.index=f.initial;
++                        if(page==3)zone.reset();
+                         build();
+                     },false),18);
+                 }
+diff --git a/src/PadDeadzone.java b/src/PadDeadzone.java
+new file mode 100644
+--- /dev/null
++++ b/src/PadDeadzone.java
+@@ -0,0 +1,50 @@
++package io.github.ds2port;
++
++/** Radius in tenths of a percent. -1 is the byte-for-byte b99 right-stick mapping. */
++final class PadDeadzone {
++    static final int ORIGINAL=-1, FIRST=120, MAX=400;
++    static final String CUSTOM="padRightCustom", VALUE="padRightTenths";
++    boolean enabled;
++    int tenths;
++    PadDeadzone(Object custom,Object value){
++        boolean valid=value instanceof Integer&&(Integer)value>=0&&(Integer)value<=MAX;
++        enabled=valid&&Boolean.TRUE.equals(custom);
++        tenths=valid?(Integer)value:FIRST;
++    }
++    int active(){return enabled?tenths:ORIGINAL;}
++    void change(int amount){tenths=Math.max(0,Math.min(MAX,amount));}
++    void reset(){enabled=false;tenths=FIRST;}
++    String percent(){return tenths/10+"."+tenths%10+"%";}
++    static long pair(int x,int y){return ((long)x<<32)|(y&0xffffffffL);}
++    static int x(long pair){return (int)(pair>>32);}
++    static int y(long pair){return (int)pair;}
++    static double axis(float value,float min,float max) {
++        if(!(min<0 && max>0)||!Float.isFinite(min)||!Float.isFinite(max)||!Float.isFinite(value))return Double.NaN;
++        return Math.max(-1.,Math.min(1.,(double)value/(value<0?-min:max)));
++    }
++    static double flat(float value,float min,float max,float flat){
++        return (double)flat/(value<0?-min:max);
++    }
++    private static int anchor(double dir,double flat){
++        // At radius 0.70, rejoin exactly the established Android response on that ray.
++        return GamepadState.axis((float)(dir*.70),-1f,1f,(float)flat,false);
++    }
++    private static int nearest(double value){
++        int r=(int)(Math.abs(value)+.5);
++        return value<0?-r:r;
++    }
++    static long map(int setting,int oldX,int oldY,double x,double y,double fx,double fy){
++        long old=pair(oldX,oldY);
++        if(setting<0||setting>MAX)return old;
++        // A non-standard axis range cannot be normalized reliably. Keep the device mapping.
++        if(!Double.isFinite(x)||!Double.isFinite(y)||!(fx>=0&&fy>=0&&fx<=.3000001&&fy<=.3000001))return old;
++        double r=Math.sqrt(x*x+y*y),d=setting*.001;
++        if(r<=d+1e-7)return 0;
++        if(r>=.70)return old;
++        // The title itself removes 8689 XInput units radially. Only the custom path
++        // replaces the app's per-axis floor, starting at that zero-output boundary.
++        double t=(r-d)/(.70-d),nx=x/r,ny=y/r;
++        double base=8689.*(1.-t);
++        return pair(nearest(nx*base+t*anchor(nx,fx)),nearest(ny*base+t*anchor(ny,fy)));
++    }
++}
+--- a/src/RunWatch.java
++++ b/src/RunWatch.java
+@@ -15,6 +15,7 @@
+     private final File dir;
+     private final String session;
+     private String recent="";
++    volatile boolean measurePad;
+     private volatile String rumble="";
+     private volatile boolean rumbleDirty;
+     private long nextMotorWrite;
+@@ -71,7 +72,10 @@
+     }
+     private void write(String last)throws IOException{
+         File out=new File(dir,"session"),tmp=new File(dir,"session.next");
+-        byte[] data=(session+rumble+recent+last).getBytes(StandardCharsets.UTF_8);
++        String timing=measurePad?GameActivity.nativePadReport(false):null;
++        String normal=session+rumble+recent+last;
++        byte[] data=(timing==null?normal:normal+timing).getBytes(StandardCharsets.UTF_8);
++        if(data.length>=4096 && timing!=null)data=normal.getBytes(StandardCharsets.UTF_8);
+         if(data.length>=4096)return;
+         Files.write(tmp.toPath(),data);
+         Files.move(tmp.toPath(),out.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+--- a/src/UiLang.java
++++ b/src/UiLang.java
+@@ -109,7 +109,7 @@
+             case "history": return "Enables the joystick input-history compatibility fix.";
+             case "abxy": return "Swaps the ABXY labels and touch hit positions together.";
+             case "skip": return "Skips the intro marker movie during startup.";
+-            case "stateOverlay": return "Shows scene, S5, input and save-state readouts for diagnosis. It does not change game logic.";
++            case "stateOverlay": return "Shows diagnostic readouts. Adds controller event and game polling timing totals to the local log.";
+             default: return zh;
+         }
+     }

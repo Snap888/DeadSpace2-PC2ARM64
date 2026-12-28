@@ -1,0 +1,274 @@
+--- a/ios/DS2Preferences.m
++++ b/ios/DS2Preferences.m
+@@ -1,4 +1,5 @@
+ #import "DS2Preferences.h"
++#import <math.h>
+ #import "DS2TouchProfile.h"
+ #import "DS2GitHub.h"
+ #import "DS2UILanguage.h"
+@@ -43,6 +44,28 @@
+     });
+     return DS2EnglishUI()&&[english[@"items"] count]==R34_N?english:chinese;
+ }
++// PREF100_BEGIN
++static int DS2StickTenths(id v){
++    if(![v isKindOfClass:NSNumber.class])return 120;
++    double z=[v doubleValue];
++    return z>=0 && z<=400 && z==floor(z) ? (int)z : 120;
++}
++static void DS2LoadStick100(NSMutableDictionary *out,NSDictionary *saved) {
++    id amount=saved[@"padRightTenths"];
++    BOOL valid=[amount isKindOfClass:NSNumber.class]&&[amount doubleValue]==DS2StickTenths(amount);
++    out[@"padRightCustom"]=@(valid && [saved[@"padRightCustom"] isEqual:@1]);
++    out[@"padRightTenths"]=@(DS2StickTenths(amount));
++}
++static int DS2ReadStick100(NSDictionary *s) {
++    return [s[@"padRightCustom"] boolValue]?DS2StickTenths(s[@"padRightTenths"]):-1;
++}
++// PREF100_END
++int DS2ControllerDeadzone100(void) {
++    NSMutableDictionary *v=[NSMutableDictionary dictionary];
++    DS2LoadStick100(v,[NSUserDefaults.standardUserDefaults dictionaryForKey:domain]);
++    return DS2ReadStick100(v);
++}
++
+ static NSMutableDictionary *preferences(BOOL reset) {
+     NSMutableDictionary *out=[NSMutableDictionary dictionary];
+     NSDictionary *saved=reset?nil:[NSUserDefaults.standardUserDefaults dictionaryForKey:domain];
+@@ -50,6 +73,7 @@
+         NSString *k=f[@"id"]; id v=saved[k];
+         out[k]=v&&[f[@"values"] containsObject:v]?v:f[@"default"];
+     }
++    DS2LoadStick100(out,saved);
+     return out;
+ }
+ static NSString *display(NSDictionary *f,NSDictionary *state){
+@@ -77,6 +101,87 @@
+ static UIColor *aqua(void){return [UIColor colorWithRed:.39 green:.88 blue:.91 alpha:1];}
+ static UIColor *navy(void){return [UIColor colorWithRed:.032 green:.071 blue:.099 alpha:1];}
+ static UIColor *slate(void){return [UIColor colorWithRed:.068 green:.127 blue:.164 alpha:1];}
++// The table owns the draft dictionary. Save, Cancel, All Settings and Reset follow the other controls.
++@interface DS2StickCell100 : UITableViewCell
++@property(nonatomic,strong) NSMutableDictionary *draft;
++@property(nonatomic,strong) UISlider *bar;
++@property(nonatomic,strong) UISwitch *toggle;
++@property(nonatomic,strong) UILabel *valueLabel;
++@property(nonatomic,strong) UIButton *less,*more;
++@end
++@implementation DS2StickCell100
++-(UIButton*)stepButton:(NSString*)glyph action:(SEL)sel hint:(NSString*)hint {
++    UIButton *b=[UIButton buttonWithType:UIButtonTypeSystem];
++    [b setTitle:glyph forState:UIControlStateNormal];
++    b.tintColor=aqua(); b.titleLabel.font=[UIFont systemFontOfSize:23 weight:UIFontWeightMedium];
++    b.backgroundColor=navy(); b.layer.cornerRadius=10;
++    [b.widthAnchor constraintEqualToConstant:46].active=YES;
++    [b.heightAnchor constraintEqualToConstant:44].active=YES;
++    [b addTarget:self action:sel forControlEvents:UIControlEventTouchUpInside];
++    b.accessibilityLabel=hint;
++    return b;
++}
++-(UILabel*)caption:(NSString*)s small:(BOOL)small{
++    UILabel *v=[UILabel new];v.numberOfLines=0;v.text=s;
++    v.font=[UIFont systemFontOfSize:small?13:16 weight:small?UIFontWeightRegular:UIFontWeightSemibold];
++    v.textColor=small?[UIColor colorWithRed:.72 green:.81 blue:.86 alpha:1]:UIColor.whiteColor;
++    return v;
++}
++-(instancetype)initWithDraft:(NSMutableDictionary*)d {
++    if((self=[super initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil])){
++        _draft=d;self.backgroundColor=slate();self.selectionStyle=UITableViewCellSelectionStyleNone;
++        self.isAccessibilityElement=NO;
++        UILabel *name=[self caption:DS2Text(@"右摇杆死区",@"Right stick dead zone") small:NO];
++        _toggle=[UISwitch new];_toggle.onTintColor=[UIColor colorWithRed:.06 green:.55 blue:.59 alpha:1];
++        _toggle.accessibilityIdentifier=@"padRightCustom";
++        _toggle.accessibilityLabel=DS2Text(@"自定义右摇杆死区",@"Customize right stick dead zone");
++        [_toggle addTarget:self action:@selector(toggleValue:) forControlEvents:UIControlEventValueChanged];
++        _valueLabel=[self caption:@"" small:YES];_valueLabel.textColor=aqua();
++        _valueLabel.font=[UIFont monospacedDigitSystemFontOfSize:16 weight:UIFontWeightSemibold];
++        [_valueLabel setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
++        UIStackView *top=[[UIStackView alloc] initWithArrangedSubviews:@[name,_valueLabel,_toggle]];
++        top.axis=UILayoutConstraintAxisHorizontal;top.alignment=UIStackViewAlignmentCenter;top.spacing=8;
++        _bar=[UISlider new];_bar.minimumValue=0;_bar.maximumValue=400;_bar.continuous=YES;
++        _bar.minimumTrackTintColor=aqua();_bar.maximumTrackTintColor=[UIColor colorWithWhite:1 alpha:.22];
++        _bar.accessibilityIdentifier=@"padRightTenths";_bar.accessibilityLabel=name.text;
++        [_bar.heightAnchor constraintGreaterThanOrEqualToConstant:44].active=YES;
++        [_bar addTarget:self action:@selector(slide:) forControlEvents:UIControlEventValueChanged];
++        _less=[self stepButton:@"−" action:@selector(minus:) hint:DS2Text(@"减小一个百分点",@"Decrease by one percentage point")];
++        _more=[self stepButton:@"+" action:@selector(plus:) hint:DS2Text(@"增大一个百分点",@"Increase by one percentage point")];
++        UIStackView *steps=[[UIStackView alloc] initWithArrangedSubviews:@[_less,_bar,_more]];
++        steps.axis=UILayoutConstraintAxisHorizontal;steps.alignment=UIStackViewAlignmentCenter;steps.spacing=8;
++        UILabel *note=[self caption:DS2Text(@"打开后可调 0–40%。轻推没反应可调低，松手漂移就调高。先试 12%。关闭恢复原版。",@"Adjust from 0 to 40%. Try 12%. Lower it for a lighter touch or raise it if the camera drifts. Switch off for the original response.") small:YES];
++        UIStackView *all=[[UIStackView alloc] initWithArrangedSubviews:@[top,steps,note]];
++        all.axis=UILayoutConstraintAxisVertical;all.spacing=8;all.translatesAutoresizingMaskIntoConstraints=NO;
++        [self.contentView addSubview:all];
++        UILayoutGuide *m=self.contentView.layoutMarginsGuide;
++        [NSLayoutConstraint activateConstraints:@[
++            [all.leadingAnchor constraintEqualToAnchor:m.leadingAnchor],
++            [all.trailingAnchor constraintEqualToAnchor:m.trailingAnchor],
++            [all.topAnchor constraintEqualToAnchor:m.topAnchor constant:4],
++            [all.bottomAnchor constraintEqualToAnchor:m.bottomAnchor constant:-4]]];
++        [self redraw];
++    }
++    return self;
++}
++-(void)redraw{
++    BOOL on=[_draft[@"padRightCustom"] boolValue]; int z=DS2StickTenths(_draft[@"padRightTenths"]);
++    _toggle.on=on; _bar.value=z; _bar.enabled=on;
++    _less.enabled=on&&z>0; _more.enabled=on&&z<400;
++    _valueLabel.text=on?[NSString stringWithFormat:@"%d.%d%%",z/10,z%10]:DS2Text(@"原版",@"Original");
++    _bar.accessibilityValue=_valueLabel.text;
++    _less.alpha=_less.enabled?1:.42;_more.alpha=_more.enabled?1:.42;_bar.alpha=on?1:.42;
++}
++-(void)toggleValue:(UISwitch*)sw{_draft[@"padRightCustom"]=@(sw.on);[self redraw];}
++-(void)applyStick:(NSInteger)v{
++    if(![_draft[@"padRightCustom"] boolValue])return;
++    _draft[@"padRightTenths"]=@(MAX(0,MIN(400,v)));[self redraw];
++}
++-(void)minus:(UIButton*)b{[self applyStick:DS2StickTenths(_draft[@"padRightTenths"])-10];}
++-(void)plus:(UIButton*)b{[self applyStick:DS2StickTenths(_draft[@"padRightTenths"])+10];}
++-(void)slide:(UISlider*)s{[self applyStick:lroundf(s.value)];}
++@end
++
+ @interface DS2Settings : UITableViewController
+ @property(nonatomic) NSInteger page;
+ @property(nonatomic,strong) NSMutableDictionary *state;
+@@ -119,6 +224,11 @@
+         }
+         [rows addObject:@[self.page==1?DS2Text(@"恢复补丁默认值",@"Reset Patch Defaults"):DS2Text(@"恢复全部默认值",@"Reset All Defaults")]];[titles addObject:@""];
+     }
++    if(self.page==0||self.page==3){
++        NSInteger where=self.page==0?1:rows.count-1;
++        [rows insertObject:@[@{@"id":@"padRight100"}] atIndex:where];
++        [titles insertObject:DS2Text(@"实体手柄",@"Physical Controller") atIndex:where];
++    }
+     _rows=rows;_headers=titles;
+ }
+ -(void)viewWillAppear:(BOOL)a{[super viewWillAppear:a];[self.tableView reloadData];}
+@@ -166,6 +276,7 @@
+         else cell.selectionStyle=UITableViewCellSelectionStyleNone;
+         return cell;
+     }
++    if([f[@"id"] isEqual:@"padRight100"])return [[DS2StickCell100 alloc] initWithDraft:_state];
+     cell.textLabel.text=f[@"title"];cell.detailTextLabel.text=_page==0&&![f[@"id"] isEqual:@"mode"]?nil:f[@"note"];
+     cell.accessibilityIdentifier=[@"r34." stringByAppendingString:f[@"id"]];
+     cell.textLabel.font=[UIFont systemFontOfSize:16 weight:UIFontWeightMedium];
+@@ -182,6 +293,7 @@
+ }
+ -(CGFloat)tableView:(UITableView*)t heightForRowAtIndexPath:(NSIndexPath*)path{
+     id f=_rows[path.section][path.row];
++    if([f isKindOfClass:NSDictionary.class]&&[f[@"id"] isEqual:@"padRight100"])return UITableViewAutomaticDimension;
+     if(_page==0 && [f isKindOfClass:NSString.class])return 44;
+     if(_page==0 && ![f[@"id"] isEqual:@"mode"])return 44;
+     if([f isKindOfClass:NSString.class])return path.section==_rows.count-1?52:UITableViewAutomaticDimension;
+@@ -208,12 +320,14 @@
+             text.text=[NSString stringWithContentsOfFile:[NSBundle.mainBundle pathForResource:@"Notices" ofType:@"txt"] encoding:NSUTF8StringEncoding error:NULL];
+             vc.view=text;[self.navigationController pushViewController:vc animated:YES];
+         }else{
++            if(_page==3)DS2LoadStick100(_state,nil);
+             if(_page==3)for(NSDictionary *it in spec()[@"lookItems"])_state[it[@"id"]]=it[@"default"];
+             for(NSDictionary *it in spec()[@"items"])if(_page==3||[it[@"marker"] boolValue])_state[it[@"id"]]=it[@"default"];
+             [t reloadData];
+         }
+         return;
+     }
++    if([f[@"id"] isEqual:@"padRight100"])return;
+     UITableViewCell *cell=[t cellForRowAtIndexPath:p];
+     if([cell.accessoryView isKindOfClass:UISwitch.class]){
+         UISwitch *sw=(UISwitch*)cell.accessoryView;[sw setOn:!sw.on animated:YES];[self flip:sw];return;
+--- a/ios/Info.plist
++++ b/ios/Info.plist
+@@ -43,9 +43,9 @@
+ 	<key>CFBundlePackageType</key>
+ 	<string>APPL</string>
+ 	<key>CFBundleShortVersionString</key>
+-	<string>1.0.3</string>
++	<string>1.0.4</string>
+ 	<key>CFBundleVersion</key>
+-	<string>99</string>
++	<string>100</string>
+ 	<key>NSMotionUsageDescription</key>
+ 	<string>When you turn on gyro controls, rotating your device adjusts the in-game camera.</string>
+ 	<key>DS2LCSharedData</key>
+--- a/ios/ds2-help.en.txt
++++ b/ios/ds2-help.en.txt
+@@ -15,6 +15,8 @@
+ For charge interactions, the button reads Hold Interact. Keep it pressed until the game completes the progress. Releasing it releases A. You can also keep the cyan interaction marker in the center pressed for about a third of a second to start holding A.
+ 
+ In a facility or inventory screen, tap an item or node to select it. Use the D-pad to change focus and the labelled buttons to confirm or go back. In the shop, quickly double-tap the same item to open the game's purchase confirmation after the correct item gets focus.
++
++In Game Settings → Physical Controller, enable Right stick dead zone. Try 12% first. The slider runs from 0 to 40% in 0.1% steps. The minus and plus buttons change it by one percentage point. Lower it for a lighter touch or raise it if the camera drifts. Switch it off to restore the original response while keeping your custom value. Save and restart the game.
+ 
+ Controller Only hides the touch buttons. Pair a supported extended game controller in iOS first. To get touch controls back after a controller takes over, hold two fingers on the screen for about a second and choose Use Touch Controls.
+ 
+--- a/ios/ds2-help.zh.txt
++++ b/ios/ds2-help.zh.txt
+@@ -15,6 +15,8 @@
+ 蓄力交互时按键会显示「按住交互」。按住直到游戏进度完成，松手即释放 A。也可原地长按画面中央青色交互角标约三分之一秒后持续输入 A。
+ 
+ 在设施或背包内可点选商品、物品和升级节点。十字键可以移动高亮，按界面显示的操作键确认或返回。商店快速双击同一商品，焦点到位后会打开原生购买确认。
++
++在「游戏设置 → 实体手柄」可自定义右摇杆死区。滑条范围 0–40%，精度 0.1%，加减每次调 1 个百分点。建议先试 12%。轻推没反应可调低，松手后漂移请调高。关闭开关恢复原版，保留上次的自定义数值。保存后下次启动生效。
+ 
+ 纯手柄模式隐藏虚拟按键。请先在 iOS 配对受支持的扩展手柄。实体手柄接管后，可双指长按约一秒，在菜单中选择「本局改用触屏」。
+ 
+--- a/ios/ios_main.m
++++ b/ios/ios_main.m
+@@ -88,7 +88,26 @@
+     *rx=(int)lroundf(fmaxf(-1,fminf(x,1))*32767.f);
+     *ry=(int)lroundf(fmaxf(-1,fminf(y,1))*32767.f);
+ }
+-static DS2HardwareState DS2ReadHardware(GCExtendedGamepad *g,BOOL active){
++// RIGHT100_BEGIN
++// -1 keeps the shipping b99 path, including its 8% / 6.4% hysteresis.
++// For a custom radius the title still discards 8689 raw units, then scales the pair.
++// Send that boundary at the inner edge, tapering to the original axes at radius 0.70.
++static void DS2Right100(float x,float y,BOOL active,int tenths,int *rx,int *ry){
++    if(tenths<0||tenths>400){DS2Right96(x,y,active,rx,ry);return;}
++    *rx=*ry=0;
++    if(!isfinite(x)||!isfinite(y))return;
++    const double r=hypot((double)x,(double)y),inner=tenths/1000.0;
++    if(r<=inner+1e-7)return;
++    if(r>=.70){DS2Right96(x,y,active,rx,ry);return;}
++    const double t=(r-inner)/(.70-inner);
++    const double gain=(8689.0+(.70*32767.0-8689.)*t)/r;
++    *rx=(int)lround(x*gain);
++    *ry=(int)lround(y*gain);
++}
++// RIGHT100_END
++
++extern int DS2ControllerDeadzone100(void);
++static DS2HardwareState DS2ReadHardware(GCExtendedGamepad *g,BOOL active,int tenths){
+     int b=(g.dpad.up.pressed?1:0)|(g.dpad.down.pressed?2:0)|(g.dpad.left.pressed?4:0)|(g.dpad.right.pressed?8:0)
+         |(g.buttonMenu.pressed?16:0)|(g.buttonOptions.pressed?32:0)
+         |(g.leftThumbstickButton.pressed?64:0)|(g.rightThumbstickButton.pressed?128:0)
+@@ -96,7 +115,7 @@
+         |(g.buttonA.pressed?4096:0)|(g.buttonB.pressed?8192:0)
+         |(g.buttonX.pressed?16384:0)|(g.buttonY.pressed?32768:0);
+     int rx,ry;
+-    DS2Right96(g.rightThumbstick.xAxis.value,g.rightThumbstick.yAxis.value,active,&rx,&ry);
++    DS2Right100(g.rightThumbstick.xAxis.value,g.rightThumbstick.yAxis.value,active,tenths,&rx,&ry);
+     return (DS2HardwareState){b,DS2Trigger(g.leftTrigger.value),DS2Trigger(g.rightTrigger.value),
+         DS2Axis(g.leftThumbstick.xAxis.value),DS2Axis(g.leftThumbstick.yAxis.value),
+         rx,ry};
+@@ -114,11 +133,12 @@
+     NSTimer *_check96;
+     DS2HardwareState _previous96;
+     unsigned _trace96;
++    int _deadzone100;
+ }
+ -(void)send:(GCExtendedGamepad*)g poll:(BOOL)poll {
+     if(!_running||!g||_selected.extendedGamepad!=g)return;
+     BOOL priorRight=_previous96.rx||_previous96.ry;
+-    DS2HardwareState s=DS2ReadHardware(g,priorRight);
++    DS2HardwareState s=DS2ReadHardware(g,priorRight,_deadzone100);
+     if(_driving&&s.bits==_previous96.bits&&s.lt==_previous96.lt&&s.rt==_previous96.rt&&
+        s.lx==_previous96.lx&&s.ly==_previous96.ly&&s.rx==_previous96.rx&&s.ry==_previous96.ry)return;
+     if(!_driving){
+@@ -172,6 +192,8 @@
+     });
+ }
+ -(void)start:(DS2Pad*)pad only:(BOOL)only {
++    _deadzone100=DS2ControllerDeadzone100();
++    ios_trace("[pad100] rightDeadzoneTenths=%d",_deadzone100);
+     _overlay=pad;_exclusive=only;pad.hidden=only;
+     NSNotificationCenter *nc=NSNotificationCenter.defaultCenter;
+     [nc addObserver:self selector:@selector(changed:) name:GCControllerDidConnectNotification object:nil];
