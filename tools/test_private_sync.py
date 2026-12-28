@@ -19,6 +19,15 @@ class TestPrivateSync(unittest.TestCase):
                            ("full_name", "Unknown/New"), ("archived", True), ("permissions", {})):
             self.assertRaises(g.Blocked, g.require_repository, {**ok, key: value})
 
+    def test_control_illustrations(self):
+        self.assertEqual(len(g.CONTROL_ART), 2)
+        for path in g.CONTROL_ART:
+            g.path_policy(path)
+            self.assertRaises(g.Blocked, g.check_control_art, path, b"<svg/>")
+        for path in ("docs/other.svg", "tools/latter-brilliant.en.svg",
+                     "docs/controls/latter-brilliant.temp.svg", "docs/controls/other.svg"):
+            self.assertRaises(g.Blocked, g.path_policy, path)
+
     def test_forbidden_material(self):
         for path in ("evidence/status.md", "reference/x.c", "tools/output/tmp.txt",
                      "work/keys/password.txt", "android/game/pe_tables.inc", "work/build/tmp.py",

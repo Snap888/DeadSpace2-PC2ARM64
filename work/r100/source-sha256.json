@@ -1,0 +1,97 @@
+{
+  "from": "R0.9.6",
+  "to": "R1.0.0",
+  "appVersion": "1.0.0",
+  "androidBuild": 95,
+  "iosBuild": 95,
+  "patches": {
+    "android-launcher.patch": {
+      "sha256": "4dea37a588a4e6907248bcfb7d21909a2c7fde8a6313f9550dff37423b8dcbb6",
+      "files": {
+        "ds2-settings.json": {
+          "before": "0945be08784c073b5c75904681a95871cdf5c42cca5ed90083987ddcdf9bb98c",
+          "after": "37c30aac832e96b12b472f2fc15805d3f43abc33e5f07ed40d3c8742444febe6"
+        },
+        "src/FirstPlay.java": {
+          "before": null,
+          "after": "5a10e6cfe8da48c852d68246e5a8e119af9aac8a1fecab5f9cbf3b16c7c9985e"
+        },
+        "src/GameActivity.java": {
+          "before": "9d177e306437b823407c63c51afb691896b29e72625eb8eefee868191feee3c0",
+          "after": "b34d8b0a98d58b06696a89db083060792616e595e91b95ae50d58f751fdff400"
+        },
+        "src/LauncherHome.java": {
+          "before": "49491578613778fab9b7e326d7f968fa5c8d61bd630254290677a1cb01c44b5e",
+          "after": "cf5c7dc7cb405a7bfa05c329f8f7e023cfaf0ebf35bfe998b1d52c700118df20"
+        },
+        "src/LauncherSettings.java": {
+          "before": "61c60159bb3835b0405ee5c5e86ddb8eb595385437bc2fc62730797bf91da664",
+          "after": "889295f971fa25dc3a9508564cb9fe86065b68ba33893737ed75fb8739f56218"
+        },
+        "src/ReadingTime.java": {
+          "before": null,
+          "after": "cdf5588b0071196cd972e182de4bd4579f9789856c234ef9e950be13588ee073"
+        },
+        "src/UiLang.java": {
+          "before": "95d1e278f63e4e4a36d579d1bbd7feb478175552fe03a43cfa0889daaa03a4f0",
+          "after": "467be62384cce1f8843876410e467d2bc9a40e714fe67794cf824af34c721efd"
+        }
+      }
+    },
+    "android-host.patch": {
+      "sha256": "0ff0896661a60c59a1b43156ca6524f0a31461c983682ee3c9b6e5a396af8b24",
+      "files": {
+        "d3d9_gl.c": {
+          "before": "8d203c4af486457a8d548f016f6b9d36e5dd924ccc7d53d5b7bba3c16f5fd84a",
+          "after": "0e2e3d68659732af9e43a52e84e6596533fe64c5f4612522636a51e776f8679b"
+        },
+        "d3d9_resource.c": {
+          "before": "aa0ab94ca2d082990b1d55f8695ed571c09637fb68b2b4e17b8df0a7b5cab432",
+          "after": "d3165b9a1a198f0d77baa29361f2cd16d0be0a85ef005c03a446391bdd5d6a19"
+        },
+        "ds2_buffer_upload.inc": {
+          "before": "87afcf3408a2d4856ab9279efb88d41b327d223233af089e56c251484a7cd83e",
+          "after": "be910035d2d01b31985e17c06b144e115d0516efbef40a102ce47c87bef77a56",
+          "beforeLF": "a94e434cd595a998bab70da951f6985ea81a5397e5ad2a5f3671c8b9f3e69035"
+        },
+        "input.c": {
+          "before": "6edf45a028cf8791f66e2aa4b99b52f7c75451e6c8736980087e7556f04a91ab",
+          "after": "0a0d07fe6fee1e3b5d2f65c6fd949635d07180fdffdb106b585b8f65c21cae4c"
+        }
+      }
+    },
+    "ios-host.patch": {
+      "sha256": "fd5354c8496992c94af5ef0ef2d992f6e2c944c0cfc068ccd98766ef45ac5aac",
+      "files": {
+        "ios/DS2GitHub.m": {
+          "before": "8e82bd5e36c40b18681009bedb730fdbe3ee263194beb1880353aaa08ee01fc8",
+          "after": "dc1e7ea9bceebeb99ca6835a1756578cb094691c600a37b24a856be640a791c8"
+        },
+        "ios/DS2Preferences.m": {
+          "before": "f1ce2166a0b073617e0e4d748612d41742959c3111a56162774129a3d62cb702",
+          "after": "ce9a4f7f88b57117b24c71f9e5381358a5de9dafd9662d63865f28fd99736f43"
+        },
+        "ios/Info.plist": {
+          "before": "3de69ca03489ce282ab465050507e85bad4c84e717f5034600e6ba8633bca5a7",
+          "after": "74f8a6d5997938436519fafa6e0abafb6ebb0a578c2accd1d21ef07356acaf21"
+        },
+        "ios/build_ipa.py": {
+          "before": "c6bf4a284b15899ff43141d98b0e2be47dcf9a427b582e8251568efbd4db02e7",
+          "after": "f8c22b1e79b05375564da6e5a19aef1b184042a83f6d97bf2a5e427614e39814"
+        },
+        "ios/ds2-help.en.txt": {
+          "before": "4fcbf6709f4427e6d709b12b586b4bcd85a19b6a0ddd77890a0f185064c5df71",
+          "after": "472966116f7983631bebe221b2156b3d91a3d9e91212858cd270d980f9833db9"
+        },
+        "ios/ds2-help.zh.txt": {
+          "before": "8e1f6d3614bd7c8f22d9d9cb84dda38dd4165eb2146102d33f700e09e9e737bb",
+          "after": "2dfb561b238864fed271d96f48f904be1029fb48db10694036833d976e94b35e"
+        },
+        "ios/ios_main.m": {
+          "before": "b1ec0736c676e23479038774fe19b32de5bb53ff5d0b6ba8ef35549fc790dff0",
+          "after": "9b06a5903fbe2191de2acc27eef8be481affa14adc8494773491e6d4b4233c0b"
+        }
+      }
+    }
+  }
+}

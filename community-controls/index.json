@@ -1,44 +1,42 @@
 {
   "format": 1,
   "android": {
-    "version": "0.85.6",
-    "tag": "R0.9.6",
-    "asset": "SomJs-DS2-Android-arm64-0.85.6.apk",
-    "titleZh": "R0.9.6 正式版",
-    "titleEn": "R0.9.6 Official Release",
-    "url": "https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R0.9.6",
+    "version": "1.0.0",
+    "tag": "R1.0.0",
+    "asset": "SomJs-DS2-Android-arm64-1.0.0.apk",
+    "titleZh": "R1.0.0 正式版",
+    "titleEn": "R1.0.0 Official Release",
+    "url": "https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.0",
     "notesZh": [
-      "触屏转向手感大幅提升，灵敏度调整幅度很大。默认增强，过快可选标准或原版。",
-      "新增陀螺仪、飞行和念力独立调速、念力持物锁定、工作台 Y 重置。修复导入存档后两套服装可能缺失的问题。",
-      "默认改用 SMAA 1×，原 FXAA 用户升级时会切换并提示一次。关闭状态保持不变。",
-      "新增缓冲区兼容模式和花屏诊断，默认关闭。"
+      "双端应用版本和构建号统一为 1.0.0（95）。首次启动请阅读 5 秒并确认一次。",
+      "默认 SMAA 1×，关闭可减轻发热和卡顿。可在游戏设置中切换操作方式、导出诊断。",
+      "画面 → 故障排查新增缓冲区选项。花屏先试 4 有序上传，卡顿再试 2 同步映射、3 中转上传。原「开」保留为 4。"
     ],
     "notesEn": [
-      "Touchscreen turning is much more responsive. Sensitivity changed substantially. If Boosted feels too fast, try Standard or Original.",
-      "New gyro, flight and Kinesis speeds, optional Kinesis lock and Y Reset at benches. Restored two missing suit listings in eligible imported saves.",
-      "SMAA 1× is the new default. FXAA users switch automatically with a one-time notice. Off stays off.",
-      "Buffer compatibility and Graphics diagnostics start off."
+      "Both apps use version 1.0.0 (95). Read the first-play tips for five seconds and confirm once.",
+      "SMAA 1× remains the default. Turning it off may reduce heat and stutter. Game settings includes controls and diagnostic export.",
+      "Video → Troubleshooting adds buffer options. Try 4 Ordered for corruption, then 2 Sync map and 3 Staged for stutter. The previous On setting maps to 4."
     ],
-    "notes": "Touchscreen turning is much more responsive. Sensitivity changed substantially. If Boosted feels too fast, try Standard or Original. New gyro, flight and Kinesis speeds, optional Kinesis lock and Y Reset at benches. Restored two missing suit listings in eligible imported saves. SMAA 1× is the new default. FXAA users switch automatically with a one-time notice. Off stays off. Buffer compatibility and Graphics diagnostics start off."
+    "notes": "Both apps use version 1.0.0 (95). Read the first-play tips for five seconds and confirm once. SMAA 1× remains the default. Turning it off may reduce heat and stutter. Game settings includes controls and diagnostic export. Video → Troubleshooting adds buffer options. Try 4 Ordered for corruption, then 2 Sync map and 3 Staged for stutter. The previous On setting maps to 4."
   },
   "ios": {
-    "version": "0.85.6",
-    "tag": "R0.9.6",
-    "asset": "SomJs-DS2-arm64-iOS-0.85.6-R0.9.6-LC.ipa",
-    "titleZh": "R0.9.6 正式版",
-    "titleEn": "R0.9.6 Official Release",
-    "url": "https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R0.9.6",
+    "version": "1.0.0",
+    "tag": "R1.0.0",
+    "asset": "SomJs-DS2-arm64-iOS-1.0.0-R1.0.0-LC.ipa",
+    "titleZh": "R1.0.0 正式版",
+    "titleEn": "R1.0.0 Official Release",
+    "url": "https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.0",
     "notesZh": [
-      "触屏转向手感大幅提升，灵敏度调整幅度很大。默认增强，过快可选标准或原版。",
-      "新增陀螺仪、飞行和念力独立调速、念力持物锁定、工作台 Y 重置。修复导入存档后两套服装可能缺失的问题。",
-      "默认改用 SMAA 1×，原 FXAA 用户升级时会切换并提示一次。关闭状态保持不变。"
+      "双端应用版本和构建号统一为 1.0.0（95）。首次启动请阅读 5 秒并确认一次。",
+      "默认 SMAA 1×，关闭可减轻发热和卡顿。可在游戏设置中切换操作方式、导出诊断。",
+      "可在「游戏设置」或「帮助与日志」导出诊断。更新检查支持新版发行标签。"
     ],
     "notesEn": [
-      "Touchscreen turning is much more responsive. Sensitivity changed substantially. If Boosted feels too fast, try Standard or Original.",
-      "New gyro, flight and Kinesis speeds, optional Kinesis lock and Y Reset at benches. Restored two missing suit listings in eligible imported saves.",
-      "SMAA 1× is the new default. FXAA users switch automatically with a one-time notice. Off stays off."
+      "Both apps use version 1.0.0 (95). Read the first-play tips for five seconds and confirm once.",
+      "SMAA 1× remains the default. Turning it off may reduce heat and stutter. Game settings includes controls and diagnostic export.",
+      "Use Share Logs in Game Settings or Help & Logs. The update check supports the new release tags."
     ],
-    "notes": "Touchscreen turning is much more responsive. Sensitivity changed substantially. If Boosted feels too fast, try Standard or Original. New gyro, flight and Kinesis speeds, optional Kinesis lock and Y Reset at benches. Restored two missing suit listings in eligible imported saves. SMAA 1× is the new default. FXAA users switch automatically with a one-time notice. Off stays off."
+    "notes": "Both apps use version 1.0.0 (95). Read the first-play tips for five seconds and confirm once. SMAA 1× remains the default. Turning it off may reduce heat and stutter. Game settings includes controls and diagnostic export. Use Share Logs in Game Settings or Help & Logs. The update check supports the new release tags."
   },
   "profiles": [
     {

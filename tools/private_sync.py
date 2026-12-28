@@ -1,5 +1,6 @@
 """Check the entire source history and publish only explicit versions to a pinned GitHub repo."""
 import argparse
+from hashlib import sha256
 import io
 import json
 import os
@@ -85,11 +86,29 @@ def check_remote():
     repository()
 
 
+# Reviewed, text-only control illustrations, R0.9.4 through R1.0.0, in order.
+# Any artwork or version change needs its own reviewed digest.
+CONTROL_ART = {
+    "docs/controls/latter-brilliant.en.svg": {
+        "f52acf7ec36655058f2b0c4aa8ff4334ba3a5885c9eb14b075ba58f2aa7c77d1",
+        "45573f1724cf3f893fcf7a26d7a7f67103255f2769ba77cd81efe063a43384c0",
+        "accb1bca8d152aba7df281e97510740b630a58425838e080741900ac18103fd6",
+        "c92787397377489a4e0e8995d142adc3e5fc5b04ddfb156b75b5bbd6a2ef1d15",
+    },
+    "docs/controls/latter-brilliant.zh-Hans.svg": {
+        "7a8f38f36522ec0bff94ec6c05474602bf6f099327bcdc9699c8f00977a66d2d",
+        "0a1e05218a67a1583b2490f39e024ab2430e2f3b5bfd1748d200b5a9a451fc66",
+        "4655aab9676cf1f257058e4fea6b5681189625cfb800cabbf422c0778189053c",
+        "4f78afc732f5daca41732eadf47296d77eadd60374098717e3cafbbfb2180862",
+    },
+}
+
+
 def path_policy(path):
     p = PurePosixPath(path)
     require(p.as_posix() == path and not p.is_absolute() and not any(c in path for c in "\\:\r\n\t"),
             "Ambiguous Git path")
-    if path in (".gitignore", "README.md"):
+    if path in (".gitignore", "README.md") or path in CONTROL_ART:
         return
     if path in {"community-controls/README.md", "community-controls/index.json"} or re.fullmatch(
             r"community-controls/profiles/[a-z0-9][a-z0-9-]{0,62}\.json", path):
@@ -105,6 +124,10 @@ def path_policy(path):
                 "tests", "tools", "cmakelists.txt"} or re.fullmatch(r"r\d+(?:-[a-z0-9_-]+)?|wifi-\d+-probe", parts[1])
                 or (re.fullmatch(r"tester-\d+", parts[1]) and parts[2:] == ("guide.py",))),
                 "Unreviewed work directory: " + path)
+
+
+def check_control_art(path, data):
+    require(sha256(data).hexdigest() in CONTROL_ART[path], "Unreviewed control illustration: " + path)
 
 
 def content_policy(data, kind):
@@ -162,6 +185,8 @@ def audit(head):
             else:
                 require(mode in (b"100644", b"100755"), "Symlink or submodule: " + path)
                 path_policy(path)
+                if path in CONTROL_ART:
+                    check_control_art(path, blobs[child])
                 paths[child] = path
 
     for root in roots:

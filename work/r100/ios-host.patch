@@ -1,0 +1,371 @@
+--- a/ios/DS2GitHub.m
++++ b/ios/DS2GitHub.m
+@@ -79,7 +79,7 @@
+     for(id item in assets){
+         NSString *name=object(object(item,NSDictionary.class)[@"name"],NSString.class);
+         NSString *prefix=@"SomJs-DS2-arm64-iOS-";
+-        if(name.length&&suffix.length&&[name hasPrefix:prefix]&&[name hasSuffix:suffix]){
++        if(suffix.length&&name.length>prefix.length+suffix.length&&[name hasPrefix:prefix]&&[name hasSuffix:suffix]){
+             NSString *candidate=[name substringWithRange:NSMakeRange(prefix.length,name.length-prefix.length-suffix.length)];
+             if(matches(candidate,@"[0-9]{1,4}\\.[0-9]{1,4}(\\.[0-9]{1,4})?")){version=candidate;assetName=name;break;}
+         }
+@@ -87,6 +87,10 @@
+     NSString *url=object(doc[@"html_url"],NSString.class);
+     NSString *body=object(doc[@"body"],NSString.class);
+     NSString *name=object(doc[@"name"],NSString.class);
++    // From R1.0.0 onward the tag and both applications use the same three components.
++    // Keep the old R0.9.x mapping only for historical responses.
++    if(!version.length&&matches(tag,@"R[1-9][0-9]{0,3}\\.[0-9]{1,4}\\.[0-9]{1,4}"))
++        version=[tag substringFromIndex:1];
+     if(!version.length&&body.length){
+         NSRegularExpression *rx=[NSRegularExpression regularExpressionWithPattern:@"0\\.85(?:\\.[0-9]{1,4})?" options:0 error:NULL];
+         NSTextCheckingResult *m=[rx firstMatchInString:body options:0 range:NSMakeRange(0,body.length)];
+--- a/ios/DS2Preferences.m
++++ b/ios/DS2Preferences.m
+@@ -98,7 +98,7 @@
+     NSDictionary *doc=spec();
+     if(self.page==1 || self.page==2){
+         NSArray *lines=self.page==1?@[doc[@"patch"],doc[@"intro"],doc[@"ios"]]:@[doc[@"intro"],doc[@"ios"],doc[@"patch"]];
+-        [rows addObject:lines];[titles addObject:self.page==1?DS2Text(@"集成与依赖",@"Integration and Dependencies"):@"DeadSpace2Port   ·   R0.9.6"];
++        [rows addObject:lines];[titles addObject:self.page==1?DS2Text(@"集成与依赖",@"Integration and Dependencies"):[NSString stringWithFormat:@"DeadSpace2Port   ·   %@",NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"]]];
+     }
+     if(self.page==2){
+         [rows addObject:doc[@"parts"]];[titles addObject:DS2Text(@"软件依赖与致谢",@"Dependencies and Credits")];
+--- a/ios/Info.plist
++++ b/ios/Info.plist
+@@ -43,9 +43,9 @@
+ 	<key>CFBundlePackageType</key>
+ 	<string>APPL</string>
+ 	<key>CFBundleShortVersionString</key>
+-	<string>0.85.6</string>
++	<string>1.0.0</string>
+ 	<key>CFBundleVersion</key>
+-	<string>40</string>
++	<string>95</string>
+ 	<key>NSMotionUsageDescription</key>
+ 	<string>When you turn on gyro controls, rotating your device adjusts the in-game camera.</string>
+ 	<key>DS2LCSharedData</key>
+--- a/ios/build_ipa.py
++++ b/ios/build_ipa.py
+@@ -65,8 +65,9 @@
+ subprocess.run(['codesign','-f','-s','-','--timestamp=none',app],check=True)
+ subprocess.run(['codesign','--verify','--strict','--verbose=2',app],check=True)
+ suffix='-LC' if info.get('DS2LCSharedData') else ''
+-ipa=out/('SomJs-DS2-arm64-iOS-0.85.6-R0.9.6'+suffix+'.ipa')
+-symbols=out/('SomJs-DS2-iOS-R0.9.6'+suffix+'-symbols.zip')
++version=info['CFBundleShortVersionString']
++ipa=out/('SomJs-DS2-arm64-iOS-'+version+'-R'+version+suffix+'.ipa')
++symbols=out/('SomJs-DS2-iOS-R'+version+suffix+'-symbols.zip')
+ with zipfile.ZipFile(ipa,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+     for f in sorted(app.rglob('*')):
+         if f.is_file(): z.write(f,f.relative_to(out))
+--- a/ios/ds2-help.en.txt
++++ b/ios/ds2-help.en.txt
+@@ -37,8 +37,10 @@
+ Latter_Brilliant compat
+ Select the fixed Latter_Brilliant compat preset in Settings → Control Scheme. Drag anywhere on the left to move. Drag on the right to look, tap once to aim, and tap again to fire. Tap the ammo count to reload or the stasis icon while aiming to use stasis. Swipe up for melee and down to stomp. Tap RIG for equipment, drag it inward to switch weapons, or hold it still and release for Locator. On the ground, the upper-left shows Interact or Hold Interact near a usable target. Otherwise swipe up for melee or down to stomp. The role of each touch stays fixed until release. Zero-G keeps the existing touch controls for take-off and landing.
+ 
+-TOUCH AND DISPLAY • R0.9.6
++TOUCH AND DISPLAY • 1.0.0
+ 
+ Swipe response defaults to Boosted. If turning is too fast, choose Standard or Original. Adjust look and aim separately. Flight and held objects can use their own speed. The gyroscope is optional and starts off.
+ In SomJs, DV and Latter_Brilliant, enable Kinesis hold lock to use right-side swipes for the camera only while holding an object. Stop tapping and wait for Throw on the Kinesis button. Tap Collect or hold Drop at the top left. On the workbench, Y opens the game's reset flow.
+ SMAA 1× replaces FXAA as the default. The launcher switches existing FXAA settings once and explains the change. Off stays off. Save and restart the game after switching modes.
++
++The first time you play, read the tips for five seconds with the app in the foreground, then tap Confirm and play. Going back leaves the tips unconfirmed. To report a problem, use Share Logs in Game Settings or Help & Logs and include steps to reproduce it.
+--- a/ios/ds2-help.zh.txt
++++ b/ios/ds2-help.zh.txt
+@@ -37,8 +37,10 @@
+ Latter_Brilliant compat
+ 在「设置 → 操作方式」选择固定预设 Latter_Brilliant compat。左半屏任意处拖动移动，右半屏拖动转视角，轻点瞄准，再轻点开火。点弹药数换弹，瞄准时点静滞标记释放静滞。用上滑近战、下滑踩踏。点 RIG 展开装备，向内拖动可换枪，原地长按后松手指路。地面左上角在有可交互目标时显示交互或按住交互，平时上滑近战、下滑踩踏。一次触摸保持按下时的动作。无重力沿用触控起飞和降落。
+ 
+-触控与显示 • R0.9.6
++触控与显示 • 1.0.0
+ 
+ 右侧转向默认「增强」。如果转得太快，先试「标准」或「原版」，再分别调普通和瞄准灵敏度。无重力飞行、念力持物可以单独调速。陀螺仪默认关闭。
+ SomJs、DV 和 Latter_Brilliant 均可打开「念力持物锁定」。吸住后右侧滑动只转镜头，停止连点，等念力键显示「投掷」再点。左上角可点按收取或长按放下。工作台可用 Y 打开游戏的重置流程。
+ 默认抗锯齿改为 SMAA 1×。原来使用 FXAA 的用户升级时会切换一次并看到提示，原来关闭的保持关闭。更改后保存并重新启动游戏。
++
++第一次启动游戏时，请在前台阅读提示满 5 秒，然后点「确认并启动」。返回不算确认。遇到问题，可在「游戏设置」或「帮助与日志」点「导出诊断」，并附上复现步骤。
+--- a/ios/ios_main.m
++++ b/ios/ios_main.m
+@@ -3,7 +3,7 @@
+ #import "ios_data.h"
+ #import "DS2Preferences.h"
+ #import "DS2GitHub.h"
+-#import "DS2GitHub.h"
++#include <math.h>
+ #import "DS2UILanguage.h"
+ 
+ extern void ios_display_set_thermal_limit(unsigned fps);
+@@ -197,7 +197,170 @@
+                      DS2Text(@"iOS 报告危急热状态，请等设备冷却后再启动。", @"iOS reports critical thermal pressure. Let the device cool before starting.");
+ }
+ 
++// The key is intentionally independent of the app version and settings presets.
++// FIRSTPLAY_LOGIC_BEGIN
++static NSString *const DS2PlayTipKey=@"DS2.FirstPlay.confirmed";
++typedef struct { double elapsed, since; BOOL active, closed; } DS2ReadClock;
++static double DS2ReadElapsed(DS2ReadClock *c, double now) {
++    return c->elapsed + (c->active && now>c->since ? now-c->since : 0);
++}
++static void DS2ReadActive(DS2ReadClock *c, BOOL value, double now) {
++    if(c->closed || c->active==value)return;
++    c->elapsed=DS2ReadElapsed(c,now);
++    c->since=now;
++    c->active=value;
++}
++static NSInteger DS2ReadSeconds(DS2ReadClock *c, double now) {
++    double left=5.0-DS2ReadElapsed(c,now);
++    return left>0 ? (NSInteger)ceil(left) : 0;
++}
++static BOOL DS2ReadFinish(DS2ReadClock *c, BOOL accept, double now, NSUserDefaults *prefs) {
++    if(c->closed || (accept && (!c->active || DS2ReadSeconds(c,now)>0)))return NO;
++    DS2ReadActive(c,NO,now);
++    c->closed=YES;
++    if(accept)[prefs setBool:YES forKey:DS2PlayTipKey];
++    return YES;
++}
++// FIRSTPLAY_LOGIC_END
++
++@interface DS2PlayTips : UIViewController
++@property(nonatomic,copy) void (^finished)(BOOL);
++-(void)sceneActive:(BOOL)active;
++@end
++
++@implementation DS2PlayTips {
++    DS2ReadClock _clock;
++    BOOL _visible,_foreground;
++    UIButton *_go;
++    NSTimer *_timer;
++    NSInteger _shown;
++}
++-(UIInterfaceOrientationMask)supportedInterfaceOrientations { return UIInterfaceOrientationMaskLandscape; }
++-(BOOL)prefersStatusBarHidden { return YES; }
++-(UILabel *)tipLabel:(NSString *)text size:(CGFloat)size bold:(BOOL)bold {
++    UILabel *label=[UILabel new];
++    label.numberOfLines=0;label.text=text;
++    label.textColor=bold?[UIColor colorWithRed:.53 green:.91 blue:.94 alpha:1]:[UIColor colorWithWhite:.93 alpha:1];
++    label.font=[[UIFontMetrics defaultMetrics] scaledFontForFont:[UIFont systemFontOfSize:size weight:bold?UIFontWeightSemibold:UIFontWeightRegular]];
++    label.adjustsFontForContentSizeCategory=YES;
++    if(bold)label.accessibilityTraits|=UIAccessibilityTraitHeader;
++    return label;
++}
++-(void)viewDidLoad {
++    [super viewDidLoad];
++    self.modalInPresentation=YES;
++    self.view.backgroundColor=[UIColor colorWithWhite:0 alpha:.76];
++    UIColor *ink=[UIColor colorWithRed:.025 green:.10 blue:.13 alpha:1];
++    UIColor *accent=[UIColor colorWithRed:.51 green:.9 blue:.94 alpha:1];
++    UIView *card=[UIView new];
++    card.backgroundColor=[UIColor colorWithRed:.055 green:.115 blue:.15 alpha:1];
++    card.layer.cornerRadius=16;card.layer.borderWidth=1;
++    card.layer.borderColor=[accent colorWithAlphaComponent:.25].CGColor;
++    UIScrollView *scroll=[UIScrollView new];
++    scroll.indicatorStyle=UIScrollViewIndicatorStyleWhite;
++    scroll.contentInsetAdjustmentBehavior=UIScrollViewContentInsetAdjustmentNever;
++    UIStackView *text=[UIStackView new];
++    text.axis=UILayoutConstraintAxisVertical;text.spacing=5;
++    UILabel *title=[self tipLabel:DS2Text(@"开始游戏前",@"Before you play") size:21 bold:YES];
++    [text addArrangedSubview:title];[text setCustomSpacing:12 afterView:title];
++    NSArray *heads=@[DS2Text(@"01   画质与发热",@"01   Graphics and heat"),
++                     DS2Text(@"02   问题反馈",@"02   Reporting a problem"),
++                     DS2Text(@"03   操作与投稿",@"03   Controls and submissions")];
++    NSArray *notes=@[DS2Text(@"默认使用 SMAA 1×。在「游戏设置」把「抗锯齿」设为「关」可减少发热和卡顿，画面可能稍显模糊。",
++                              @"SMAA 1× is the default. Set Anti-aliasing to Off in Game Settings to reduce heat and stutter. The picture may look slightly softer."),
++                     DS2Text(@"遇到问题，在「游戏设置」或「帮助与日志」点「导出诊断」，将日志和复现步骤一起发给开发者。",
++                              @"Tap Share Logs in Game Settings or Help & Logs. Send the report with steps to reproduce the issue."),
++                     DS2Text(@"在「游戏设置 → 操作方式」切换方案。欢迎导出自定义按键配置，附上方案名和说明，向项目投稿。",
++                              @"Choose a Control Scheme in Game Settings. To submit a custom layout, export its JSON and include the scheme name and a short description.")];
++    for(NSInteger i=0;i<3;i++){
++        [text addArrangedSubview:[self tipLabel:heads[i] size:15 bold:YES]];
++        UILabel *p=[self tipLabel:notes[i] size:15 bold:NO];
++        [text addArrangedSubview:p];[text setCustomSpacing:11 afterView:p];
++    }
++    UIButton *back=[UIButton buttonWithType:UIButtonTypeSystem];
++    [back setTitle:DS2Text(@"返回",@"Back") forState:UIControlStateNormal];
++    [back setTitleColor:accent forState:UIControlStateNormal];
++    back.titleLabel.font=[UIFont systemFontOfSize:16 weight:UIFontWeightMedium];
++    [back addTarget:self action:@selector(cancelTips) forControlEvents:UIControlEventTouchUpInside];
++    _go=[UIButton buttonWithType:UIButtonTypeSystem];
++    _go.titleLabel.font=[UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
++    _go.titleLabel.adjustsFontSizeToFitWidth=YES;_go.titleLabel.minimumScaleFactor=.78;
++    [_go setTitleColor:ink forState:UIControlStateNormal];
++    [_go setTitleColor:[UIColor colorWithWhite:.89 alpha:1] forState:UIControlStateDisabled];
++    _go.layer.cornerRadius=11;_go.enabled=NO;
++    [_go addTarget:self action:@selector(acceptTips) forControlEvents:UIControlEventTouchUpInside];
++    _shown=-1;
++    [self.view addSubview:card];[card addSubview:scroll];[scroll addSubview:text];
++    [card addSubview:back];[card addSubview:_go];
++    for(UIView *v in @[card,scroll,text,back,_go])v.translatesAutoresizingMaskIntoConstraints=NO;
++    UILayoutGuide *area=self.view.safeAreaLayoutGuide;
++    NSLayoutConstraint *bestW=[card.widthAnchor constraintEqualToConstant:734],*bestH=[card.heightAnchor constraintEqualToConstant:405];
++    bestW.priority=bestH.priority=UILayoutPriorityDefaultHigh;
++    [NSLayoutConstraint activateConstraints:@[
++        [card.centerXAnchor constraintEqualToAnchor:area.centerXAnchor],
++        [card.centerYAnchor constraintEqualToAnchor:area.centerYAnchor],bestW,bestH,
++        [card.widthAnchor constraintLessThanOrEqualToAnchor:area.widthAnchor constant:-20],
++        [card.heightAnchor constraintLessThanOrEqualToAnchor:area.heightAnchor constant:-14],
++        [scroll.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:18],
++        [scroll.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-18],
++        [scroll.topAnchor constraintEqualToAnchor:card.topAnchor constant:13],
++        [scroll.bottomAnchor constraintEqualToAnchor:_go.topAnchor constant:-8],
++        [text.leadingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.leadingAnchor],
++        [text.trailingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.trailingAnchor],
++        [text.topAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.topAnchor],
++        [text.bottomAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.bottomAnchor constant:-5],
++        [text.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor constant:-6],
++        [_go.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-12],
++        [_go.heightAnchor constraintEqualToConstant:46],
++        [_go.trailingAnchor constraintEqualToAnchor:scroll.trailingAnchor],
++        [_go.widthAnchor constraintEqualToAnchor:scroll.widthAnchor multiplier:.59],
++        [back.leadingAnchor constraintEqualToAnchor:scroll.leadingAnchor],
++        [back.trailingAnchor constraintEqualToAnchor:_go.leadingAnchor constant:-12],
++        [back.topAnchor constraintEqualToAnchor:_go.topAnchor],
++        [back.bottomAnchor constraintEqualToAnchor:_go.bottomAnchor]
++    ]];
++    [self refreshTips];
++}
++-(double)now { return NSProcessInfo.processInfo.systemUptime; }
++-(BOOL)reading { return _visible && _foreground && self.viewIfLoaded.window && !self.presentedViewController
++    && UIApplication.sharedApplication.applicationState==UIApplicationStateActive; }
++-(void)refreshTips {
++    double now=[self now];
++    DS2ReadActive(&_clock,[self reading],now);
++    NSInteger seconds=DS2ReadSeconds(&_clock,now);
++    _go.enabled=!_clock.closed && _clock.active && seconds==0;
++    if(seconds!=_shown){
++        _shown=seconds;
++        NSString *s=seconds?[NSString stringWithFormat:DS2Text(@"请阅读 · %ld 秒",@"Read · %ld s"),(long)seconds]:DS2Text(@"确认并启动",@"Confirm and play");
++        [_go setTitle:s forState:UIControlStateNormal];
++        _go.backgroundColor=seconds?[UIColor colorWithRed:.16 green:.25 blue:.30 alpha:1]:[UIColor colorWithRed:.51 green:.90 blue:.94 alpha:1];
++        if(seconds==0)UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification,s);
++    }
++    if(!_clock.active || !seconds || _clock.closed){
++        [_timer invalidate];_timer=nil;
++    }else if(!_timer){
++        __weak DS2PlayTips *weak=self;
++        _timer=[NSTimer timerWithTimeInterval:.1 repeats:YES block:^(NSTimer *t){[weak refreshTips];}];
++        [[NSRunLoop mainRunLoop] addTimer:_timer forMode:NSRunLoopCommonModes];
++    }
++}
++-(void)sceneActive:(BOOL)value { _foreground=value;if(self.isViewLoaded)[self refreshTips]; }
++-(void)viewDidAppear:(BOOL)animated { [super viewDidAppear:animated];_visible=YES;[self refreshTips]; }
++-(void)viewWillDisappear:(BOOL)animated { _visible=NO;[self refreshTips];[super viewWillDisappear:animated]; }
++-(void)dealloc { [_timer invalidate]; }
++-(void)closeTips:(BOOL)ok {
++    [self refreshTips];
++    if(!DS2ReadFinish(&_clock,ok,[self now],NSUserDefaults.standardUserDefaults))return;
++    [_timer invalidate];_timer=nil;_go.enabled=NO;
++    void (^done)(BOOL)=self.finished;self.finished=nil;
++    [self dismissViewControllerAnimated:YES completion:^{if(done)done(ok);}];
++}
++-(void)acceptTips { [self closeTips:YES]; }
++-(void)cancelTips { [self closeTips:NO]; }
++@end
++
+ @interface DS2Launcher:UIViewController<UIDocumentPickerDelegate>
++-(void)shareDiagnostics:(UIBarButtonItem*)sender;
+ -(void)didFinish:(int)code;
+ -(void)firstFrame;
+ @end
+@@ -219,6 +382,7 @@
+     BOOL _testRun;
+     BOOL _scope,_playing,_active,_checking,_ended,_launched,_oldIdle;
+     NSTimer *_metrics;
++    DS2PlayTips *_firstPlay;
+     DS2Pad *_pad;
+     DS2Hardware *_hardware;
+     BOOL _controllerMenu;
+@@ -257,7 +421,9 @@
+     [self.view.layer addSublayer:_gradient];
+     _panel=[UIView new];[self.view addSubview:_panel];
+     UIColor *muted=[UIColor colorWithRed:.64 green:.75 blue:.79 alpha:1];
+-    _tag=label([NSBundle.mainBundle.infoDictionary[@"DS2LCSharedData"] boolValue]?@"R0.9.6 LC":@"R0.9.6",12,UIFontWeightMedium,cyan());
++    NSDictionary *details=NSBundle.mainBundle.infoDictionary;
++    NSString *version=details[@"CFBundleShortVersionString"];
++    _tag=label([details[@"DS2LCSharedData"] boolValue]?[version stringByAppendingString:@" LC"]:version,12,UIFontWeightMedium,cyan());
+     _tag.font=[UIFont monospacedSystemFontOfSize:12 weight:UIFontWeightMedium];
+     _logo=label(@"DeadSpace2Port",40,UIFontWeightHeavy,UIColor.whiteColor);
+     _logo.numberOfLines=2;_logo.adjustsFontSizeToFitWidth=YES;_logo.minimumScaleFactor=.55;
+@@ -291,7 +457,7 @@
+     if([NSFileManager.defaultManager attributesOfItemAtPath:file error:NULL].fileSize>(1u<<20))
+         logFile=fopen(file.fileSystemRepresentation,"w");
+     else logFile=fopen(file.fileSystemRepresentation,"a");
+-    ios_trace("[ios] DeadSpace2Port R0.9.6 0.85.6 launch %lld arm64 AOT",(long long)time(NULL));
++    ios_trace("[ios] DeadSpace2Port R%s (%s) launch %lld arm64 AOT",[NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"] UTF8String],[NSBundle.mainBundle.infoDictionary[@"CFBundleVersion"] UTF8String],(long long)time(NULL));
+     NSNotificationCenter *nc=NSNotificationCenter.defaultCenter;
+     [nc addObserver:self selector:@selector(background:) name:UIApplicationWillResignActiveNotification object:nil];
+     [nc addObserver:self selector:@selector(background:) name:UIApplicationDidEnterBackgroundNotification object:nil];
+@@ -321,11 +487,20 @@
+ }
+ -(void)options:(UIButton*)sender{
+     __weak DS2Launcher *weakSelf=self;
++    if(self.presentedViewController)return;
+     DS2OpenPreferences(self,sender.tag,^{
+         DS2Launcher *s=weakSelf;if(!s)return;
+         s->_hint.text=DS2Summary();[s.view setNeedsLayout];
+         ios_trace("[launch34] saved %s",s->_hint.text.UTF8String);
+     });
++    if(sender.tag==0 && [self.presentedViewController isKindOfClass:UINavigationController.class]){
++        UIViewController *page=[(UINavigationController *)self.presentedViewController topViewController];
++        [page loadViewIfNeeded];
++        UIBarButtonItem *save=page.navigationItem.rightBarButtonItem;
++        UIBarButtonItem *exportLog=[[UIBarButtonItem alloc] initWithTitle:DS2Text(@"导出诊断",@"Share Logs")
++            style:UIBarButtonItemStylePlain target:self action:@selector(shareDiagnostics:)];
++        if(save)page.navigationItem.rightBarButtonItems=@[save,exportLog];
++    }
+ }
+ -(void)viewDidLayoutSubviews{
+     [super viewDidLayoutSubviews];
+@@ -478,7 +653,7 @@
+     [self inspect:NO];
+ }
+ -(void)inspect:(BOOL)launch {
+-    if(_launched||_playing||_ended)return;
++    if(_launched||_playing||_ended||_firstPlay)return;
+     NSUInteger ticket=++_generation;
+     _checking=YES;_play.enabled=NO;_play.alpha=.4;
+     _pick.enabled=_local.enabled=_extra.enabled=NO;
+@@ -599,6 +774,25 @@
+         _summary.text=power_message(stop,NO);
+         return;
+     }
++    if(_firstPlay||self.presentedViewController||!self.view.window)return;
++    if(![NSUserDefaults.standardUserDefaults boolForKey:DS2PlayTipKey]){
++        DS2PlayTips *tips=[DS2PlayTips new];
++        tips.modalPresentationStyle=UIModalPresentationOverFullScreen;
++        tips.modalTransitionStyle=UIModalTransitionStyleCrossDissolve;
++        [tips sceneActive:_active];
++        __weak DS2Launcher *weak=self;
++        tips.finished=^(BOOL confirmed){
++            DS2Launcher *strong=weak;
++            if(!strong)return;
++            strong->_firstPlay=nil;
++            if(!confirmed)strong->_testRun=NO;
++            // Re-check the mounted files and power conditions after the user has read the tips.
++            if(confirmed && strong->_active && !strong->_ended && !strong->_playing)[strong start];
++        };
++        _firstPlay=tips;
++        [self presentViewController:tips animated:YES completion:nil];
++        return;
++    }
+     [self applyThermalLimit:sample preflight:YES];
+     if(![_game.path getFileSystemRepresentation:gamePath maxLength:sizeof gamePath]||
+        ![_data.path getFileSystemRepresentation:rootPath maxLength:sizeof rootPath]){
+@@ -669,6 +863,7 @@
+ -(void)background:(NSNotification*)n{
+     if(!_active)return;
+     _active=NO;
++    [_firstPlay sceneActive:NO];
+     if(_playing){
+         [_hardware suspend];[_pad reset];ios_running(0);ios_audio_foreground(NO);
+         UIApplication.sharedApplication.idleTimerDisabled=_oldIdle;
+@@ -677,6 +872,7 @@
+ }
+ -(void)active:(NSNotification*)n{
+     _active=YES;
++    if(_firstPlay){[_firstPlay sceneActive:YES];return;}
+     if(_playing){
+         [self power:nil];if(!_playing)return;
+         UIApplication.sharedApplication.idleTimerDisabled=YES;

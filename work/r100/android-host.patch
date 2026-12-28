@@ -1,0 +1,276 @@
+--- a/d3d9_gl.c
++++ b/d3d9_gl.c
+@@ -1471,6 +1471,8 @@
+ 
+ #include "stripe_probe.inc"
+ extern void ds2_report_uploads(uint32_t frame);
++extern void ds2_upload_frame(uint64_t now);
++extern void ds2_release_uploads(void);
+ 
+ static int gl_draw(d3d_device *d, uint32_t primitive, uint32_t start_vertex, uint32_t vertex_count,
+     uint32_t prim_count, int indexed, uint32_t base_vertex, uint32_t start_index, uint32_t min_index,
+@@ -2437,6 +2439,7 @@
+     for (unsigned stream = 0; stream < 16; ++stream)
+         if (stream_vbos[stream]) glDeleteBuffers(1, &stream_vbos[stream]);
+     memset(stream_vbos, 0, sizeof stream_vbos);
++    ds2_release_uploads();
+     ring_release();
+     free(sparse_indices); free(sparse_hash); free(sparse_data); free(sparse_map);
+     sparse_indices = sparse_vertices = NULL; sparse_hash = NULL; sparse_data = NULL;
+@@ -2525,6 +2528,7 @@
+     static uint32_t fps_frame;
+     struct timespec now;
+     clock_gettime(CLOCK_MONOTONIC, &now);
++    ds2_upload_frame((uint64_t)now.tv_sec * 1000000000ull + (uint64_t)now.tv_nsec);
+     /* Every 600 frames, or every 5 s when frames are slow. */
+     if (dev->frame - fps_frame >= 600 || !fps_start.tv_sec || now.tv_sec - fps_start.tv_sec >= 5) {
+         struct timespec cpu;
+--- a/d3d9_resource.c
++++ b/d3d9_resource.c
+@@ -1062,7 +1062,9 @@
+     } else if (b->dirty_lo == 0 && b->dirty_hi >= b->size) {
+         glBufferData(target, b->size, GPTR(BUF_RT(b)->rt_shadow), (b->usage & D3DUSAGE_DYNAMIC) ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW);
+     } else if (!b->overwrite_pending) {
+-        ds2_nooverwrite_upload(target,b->dirty_lo,length,src,b->index);
++        ds2_nooverwrite_upload(target,b->dirty_lo,length,src,b->index,
++            GPTR(BUF_RT(b)->rt_shadow),b->size,
++            (b->usage&D3DUSAGE_DYNAMIC)?GL_DYNAMIC_DRAW:GL_STATIC_DRAW);
+     } else {
+         glBufferSubData(target, b->dirty_lo, length, src);
+     }
+--- a/ds2_buffer_upload.inc
++++ b/ds2_buffer_upload.inc
+@@ -1,32 +1,198 @@
+-/* Android local A/B. Configure once during activity startup before nativeStart.
+- * Stock path retains the exact existing mapping flags and fallback. When ordered
+- * updates are enabled, let GLES handle in-flight storage for partial NOOVERWRITE
+- * locks. No forced completion, CPU shadow change, GL state change, or pixel read. */
++/* Preset ids are independent of the speed ordering in the settings UI. */
+ static int ds2_ordered_uploads,ds2_track_uploads;
+ typedef struct {
+     uint64_t bytes,vertices,indices,ordered,mapped,map_miss,unmap_failure;
+ } ds2_upload_counts;
+ static _Thread_local ds2_upload_counts ds2_uploads;
++/* Optional staging for partial NOOVERWRITE locks only. The game renderer owns
++ * GL_COPY_WRITE_BUFFER here. Never rebind its VAO, change the CPU shadow, map
++ * live storage, read pixels or wait on an explicit fence. Each source range is
++ * populated in full before the GPU copy. Existing ordered uploads remain the
++ * fallback and keep their original settings value. */
++typedef struct {
++    GLuint scratch;
++    uint32_t cursor;
++    int failed;
++    uint64_t copied, bypassed, errors;
++} ds2_staged_buffer;
++static _Thread_local ds2_staged_buffer ds2_stage;
++typedef struct {
++    uint64_t previous_ns, current_ns, total_ns, peak_ns, longest_call;
++    uint32_t frames, intervals, slow, slow_upload, calls, max_gap_ms;
++    uint32_t histogram[251];
++} ds2_upload_sample;
++static _Thread_local ds2_upload_sample ds2_timing;
++
++static inline const char *ds2_buffer_mode(void) {
++    if(ds2_stage.failed)return "ordered-fallback";
++    switch(ds2_ordered_uploads){
++        case 1:return "ordered";
++        case 2:return "staged";
++        case 3:return "index-only";
++        case 4:return "vertex-only";
++        case 5:return "sync-map";
++        case 6:return "original-timed";
++        default:return "original";
++    }
++}
++static inline uint64_t ds2_upload_now(void) {
++    struct timespec t;
++    if (clock_gettime(CLOCK_MONOTONIC,&t)!=0) return 0;
++    return (uint64_t)t.tv_sec*1000000000ull+(uint64_t)t.tv_nsec;
++}
++static inline void ds2_upload_elapsed(uint64_t start, uint64_t end) {
++    if(!start || end<start) return;
++    uint64_t delta=end-start;
++    ds2_upload_sample *s=&ds2_timing;
++    ++s->calls;
++    s->current_ns+=delta;
++    if(delta>s->longest_call)s->longest_call=delta;
++}
++/* CPU frame intervals include the game loop and pacing, not just GPU time. */
++void ds2_upload_frame(uint64_t now) {
++    if(!ds2_ordered_uploads)return;
++    ds2_upload_sample *s=&ds2_timing;
++    // Retire one store per active frame, not one allocation for every draw.
++    ds2_stage.cursor=0;
++    ++s->frames;
++    if(s->previous_ns && now>s->previous_ns) {
++        uint64_t gap=now-s->previous_ns;
++        uint64_t ms=(gap+500000)/1000000;
++        if(ms>60000)ms=60000;
++        ++s->histogram[ms>250?250:(size_t)ms];
++        if(ms>s->max_gap_ms)s->max_gap_ms=(uint32_t)ms;
++        ++s->intervals;
++        if(gap>=50000000){
++            ++s->slow;
++            if(s->current_ns>=4000000)++s->slow_upload;
++        }
++    }
++    s->previous_ns=now;
++    s->total_ns+=s->current_ns;
++    if(s->current_ns>s->peak_ns)s->peak_ns=s->current_ns;
++    s->current_ns=0;
++}
++static uint32_t ds2_upload_percentile(const ds2_upload_sample *s,uint32_t percent){
++    uint32_t count=(s->intervals*percent+99)/100;
++    for(uint32_t m=0;m<=250;m++){
++        if(s->histogram[m]>=count)return m;
++        count-=s->histogram[m];
++    }
++    return 250;
++}
++static void ds2_upload_summary(uint32_t frame){
++    ds2_upload_sample *s=&ds2_timing;
++    if(!ds2_ordered_uploads || !s->frames)return;
++    void_log("[buffer-time] frame=%u mode=%s n=%u calls=%u cpu_us=%llu peakFrame_us=%llu peakCall_us=%llu gapP50_ms=%u gapP95_ms=%u gapMax_ms=%u ge50=%u ge50Upload4=%u staged=%llu directLarge=%llu failed=%llu",
++        frame,ds2_buffer_mode(),s->frames,s->calls,(unsigned long long)(s->total_ns/1000),
++        (unsigned long long)(s->peak_ns/1000),(unsigned long long)(s->longest_call/1000),
++        ds2_upload_percentile(s,50),ds2_upload_percentile(s,95),s->max_gap_ms,s->slow,s->slow_upload,
++        (unsigned long long)ds2_stage.copied,(unsigned long long)ds2_stage.bypassed,(unsigned long long)ds2_stage.errors);
++    uint64_t prev=s->previous_ns;
++    memset(s,0,sizeof(*s));s->previous_ns=prev;
++}
++void ds2_release_uploads(void) {
++    if(ds2_stage.scratch)glDeleteBuffers(1,&ds2_stage.scratch);
++    memset(&ds2_stage,0,sizeof(ds2_stage));
++    memset(&ds2_timing,0,sizeof(ds2_timing));
++}
++static int ds2_stage_error(GLenum error,const char *site){
++    ds2_stage.failed=1;
++    ++ds2_stage.errors;
++    void_log("[buffer-time] compatibility test stopped at %s error=0x%04x, retrying via ordered uploads",site,(unsigned)error);
++    return 0;
++}
++static int ds2_staged_upload(GLenum target,uint32_t offset,uint32_t length,const void *src){
++    if(ds2_stage.failed)return 0;
++    if(target!=GL_COPY_WRITE_BUFFER || !length || length>1024u*1024u){
++        ++ds2_stage.bypassed;
++        return 0;
++    }
++    GLenum err=glGetError();
++    if(err!=GL_NO_ERROR)return ds2_stage_error(err,"previous GL command");
++    GLint prior=0;
++    glGetIntegerv(GL_COPY_READ_BUFFER_BINDING,&prior);
++    if(!ds2_stage.scratch)glGenBuffers(1,&ds2_stage.scratch);
++    err=glGetError();
++    if(err!=GL_NO_ERROR || !ds2_stage.scratch)return ds2_stage_error(err,"create");
++    glBindBuffer(GL_COPY_READ_BUFFER,ds2_stage.scratch);
++    err=glGetError();
++    if(err!=GL_NO_ERROR)return ds2_stage_error(err,"bind");
++    // Append to disjoint slices of one scratch store. A fresh store preserves
++    // the ordering of prior GPU copies when the frame or page rolls over.
++    uint32_t bytes=(length+63u)&~63u;
++    const uint32_t page=512u*1024u;
++    uint32_t at=ds2_stage.cursor;
++    const char *site="allocate";
++    if(!at || at+bytes>page){
++        at=0;
++        glBufferData(GL_COPY_READ_BUFFER,bytes>page?bytes:page,NULL,GL_STREAM_DRAW);
++        err=glGetError();
++    }
++    if(err==GL_NO_ERROR){
++        site="fill";
++        glBufferSubData(GL_COPY_READ_BUFFER,at,length,src);
++        err=glGetError();
++    }
++    if(err==GL_NO_ERROR){
++        site="copy";
++        glCopyBufferSubData(GL_COPY_READ_BUFFER,target,at,offset,length);
++        err=glGetError();
++    }
++    glBindBuffer(GL_COPY_READ_BUFFER,(GLuint)prior);
++    if(err!=GL_NO_ERROR)return ds2_stage_error(err,site);
++    ds2_stage.cursor=at+bytes;
++    ++ds2_stage.copied;
++    return 1;
++}
++
++/* Try a synchronized write with range invalidation. On lost storage, restore
++ * from this render-thread generation's full CPU shadow before the next draw. */
++static int ds2_sync_upload(GLenum target,uint32_t offset,uint32_t length,const void *src,
++                           const void *shadow,uint32_t capacity,GLenum usage){
++    if(ds2_stage.failed)return 0;
++    void *dst=glMapBufferRange(target,offset,length,GL_MAP_WRITE_BIT|GL_MAP_INVALIDATE_RANGE_BIT);
++    if(!dst){
++        ++ds2_uploads.map_miss;
++        return ds2_stage_error(glGetError(),"sync-map");
++    }
++    memcpy(dst,src,length);
++    if(!glUnmapBuffer(target)){
++        ++ds2_uploads.unmap_failure;
++        ds2_stage_error(glGetError(),"sync-unmap");
++        glBufferData(target,capacity,shadow,usage);
++        return 1;
++    }
++    ++ds2_uploads.mapped;
++    return 1;
++}
++
+ void ds2_configure_uploads(int ordered,int diagnostics){
+-    ds2_ordered_uploads=!!ordered;ds2_track_uploads=!!(diagnostics||ordered);
++    ds2_ordered_uploads=(ordered>=0 && ordered<=6)?ordered:0;
++    ds2_track_uploads=!!(diagnostics||ds2_ordered_uploads);
++    if(ds2_track_uploads)void_log("[buffer-mode] id=%d mode=%s pixelProbe=%d",ds2_ordered_uploads,ds2_buffer_mode(),!!diagnostics);
+ }
+ void ds2_report_uploads(uint32_t frame){
+     if(!ds2_track_uploads)return;
++    ds2_upload_summary(frame);
+     const ds2_upload_counts *u=&ds2_uploads;
+     void_log("[buffer-test] frame=%u mode=%s vb=%llu ib=%llu bytes=%llu ordered=%llu mapped=%llu fallback=%llu unmapFail=%llu",
+-        frame,ds2_ordered_uploads?"ordered":"original",(unsigned long long)u->vertices,
++        frame,ds2_buffer_mode(),(unsigned long long)u->vertices,
+         (unsigned long long)u->indices,(unsigned long long)u->bytes,(unsigned long long)u->ordered,
+         (unsigned long long)u->mapped,(unsigned long long)u->map_miss,(unsigned long long)u->unmap_failure);
+ }
+-static inline void ds2_nooverwrite_upload(GLenum target,uint32_t offset,uint32_t length,const void *src,int index){
++static inline void ds2_upload_partial(GLenum target,uint32_t offset,uint32_t length,const void *src,int index, const void *shadow,uint32_t capacity, GLenum usage){
+     ds2_upload_counts *u=&ds2_uploads;
+     if(ds2_track_uploads){
+         if(!(u->vertices|u->indices))
+-            void_log("[buffer-test] NOOVERWRITE active mode=%s",ds2_ordered_uploads?"ordered":"original");
++            void_log("[buffer-test] NOOVERWRITE active mode=%s",ds2_buffer_mode());
+         if(index)++u->indices;else ++u->vertices;
+         u->bytes+=length;
+     }
+-    if(ds2_ordered_uploads){
++    const int mode=ds2_ordered_uploads;
++    if(mode==2 && ds2_staged_upload(target,offset,length,src))return;
++    if(mode==5 && ds2_sync_upload(target,offset,length,src,shadow,capacity,usage))return;
++    if(mode==1 || mode==2 || mode==5 || (mode==3 && index) || (mode==4 && !index)){
+         glBufferSubData(target,offset,length,src);
+         ++u->ordered;
+         return;
+@@ -53,3 +219,10 @@
+     }
+ }
+ 
++
++static inline void ds2_nooverwrite_upload(GLenum target,uint32_t offset,uint32_t length,const void *src,int index,
++                                          const void *shadow,uint32_t capacity,GLenum usage){
++    uint64_t start=ds2_ordered_uploads ? ds2_upload_now() : 0;
++    ds2_upload_partial(target,offset,length,src,index,shadow,capacity,usage);
++    if(ds2_ordered_uploads)ds2_upload_elapsed(start,ds2_upload_now());
++}
+--- a/input.c
++++ b/input.c
+@@ -1382,10 +1382,10 @@
+ 
+ extern void ds2_stripe_enable(int);
+ extern void ds2_configure_uploads(int,int);
+-JNIEXPORT void JNICALL PORT_JNI(GameActivity, nativeStripeProbe)(JNIEnv *env, jobject owner, jboolean enabled, jboolean ordered) {
++JNIEXPORT void JNICALL PORT_JNI(GameActivity, nativeStripeProbe)(JNIEnv *env, jobject owner, jboolean enabled, jint compatMode) {
+     (void)env; (void)owner;
+     ds2_stripe_enable(enabled);
+-    ds2_configure_uploads(ordered,enabled);
++    ds2_configure_uploads(compatMode,enabled);
+ }
+ JNIEXPORT jint JNICALL PORT_JNI(GameActivity, nativeFlightDrag)(
+     JNIEnv *env,jobject owner,jfloat x,jfloat y,jboolean aim,jint style) {

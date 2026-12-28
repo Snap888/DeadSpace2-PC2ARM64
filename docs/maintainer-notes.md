@@ -2,7 +2,7 @@
 
 ## 版本约定
 
-- 正式发行使用固定发行名 **R0.85**。双端启动器和安装包的应用版本均为 **0.85**。
+- 从 **R1.0.0** 起，Android 与 iOS 共用一份版本和构建号。发行名为 `R` 加三段应用版本号。Android versionName 与 iOS CFBundleShortVersionString 一致，versionCode 与 CFBundleVersion 共用递增整数。正式构建号需高于已分发的测试包。首份记录见 [1.0.0（95）](../work/r100/version.json)。
 - 每个发行版本必须同时包含 Android APK、iOS IPA、双端测试包、中文指南、英文指南和校验文件。只更新单个平台不构成完整发行。
 - 开发记录使用 `dev-020` 这样的编号。只做分析或实测的轮次会标出复用的安装包。
 - 历史安装包记录保留实际的 `0.2.x-internal` 版本名及 Android versionCode。首批补录的末项是 [dev-044](versions/dev-044.json)，对应 `0.2.21-internal`（23）。

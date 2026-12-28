@@ -1,11 +1,11 @@
-"""Assemble the two printable guides and the offline interactive page for R0.9.6."""
+"""Assemble the two printable guides and the offline interactive page for R1.0.0."""
 import argparse
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / "docs/controls"
-NAME = "DS2-R0.9.6-Latter-Brilliant"
+NAME = "DS2-R1.0.0-Latter-Brilliant"
 LANGS = ("zh-Hans", "en")
 
 # Keep the original content of earlier offline guides reproducible.
@@ -30,25 +30,27 @@ LEGACY_TEXT = [
 
 
 def version_text(text, tag):
+    if tag == "R1.0.0":
+        return text
     if tag not in ("R0.9.4", "R0.9.5", "R0.9.6"):
         raise ValueError(tag)
     if tag != "R0.9.6":
         for new, prior in LEGACY_TEXT:
             text = text.replace(new, prior)
-    return text.replace("R0.9.6", tag).replace("0.85.6", "0.85." + tag.rsplit(".", 1)[1])
+    return text.replace("R1.0.0", tag).replace("1.0.0", "0.85." + tag.rsplit(".", 1)[1])
 
 
-def illustration(lang, tag="R0.9.6"):
+def illustration(lang, tag="R1.0.0"):
     svg = (ART / f"latter-brilliant.{lang}.svg").read_text(encoding="utf-8")
     node = ET.fromstring(svg)
     if node.get("viewBox") != "0 0 1120 1824" or svg.count('id="corner-key"') != 1:
         raise ValueError("Unexpected illustration dimensions or controls")
-    if "Latter_Brilliant compat" not in svg or "R0.9.6" not in svg:
+    if "Latter_Brilliant compat" not in svg or "R1.0.0" not in svg:
         raise ValueError("Unexpected preset or version")
     return version_text(svg.strip(), tag)
 
 
-def offline_page(tag="R0.9.6"):
+def offline_page(tag="R1.0.0"):
     page = (ART / "latter-brilliant.template.html").read_text(encoding="utf-8")
     for lang, marker in zip(LANGS, ("<!--ZH_ART-->", "<!--EN_ART-->")):
         if page.count(marker) != 1:

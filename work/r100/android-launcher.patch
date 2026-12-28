@@ -1,0 +1,418 @@
+--- a/ds2-settings.json
++++ b/ds2-settings.json
+@@ -756,18 +756,28 @@
+       "section": "显示",
+       "values": [
+         0,
+-        1
+-      ],
+-      "labels": [
+-        "关",
+-        "开"
++        5,
++        2,
++        1,
++        6,
++        3,
++        4
++      ],
++      "labels": [
++        "1 · 关（默认）",
++        "2 · 同步映射",
++        "3 · 中转上传",
++        "4 · 有序上传（原「开」）",
++        "排查 · 仅计时",
++        "排查 · 仅索引",
++        "排查 · 仅顶点"
+       ],
+       "default": 0,
+       "quick": false,
+       "marker": false,
+       "kind": "bool",
+       "game": "",
+-      "note": "遇到画面拉伸、彩色乱线或竖条时可试用。改用有序上传，可能降低帧率。保存后重新启动游戏。"
++      "note": "前四档按预计速度从快到慢排列，实测因驱动而异。花屏先试「有序上传」，卡顿再试第 2、3 档。后三项仅用于排查。保存后重启游戏。"
+     },
+     {
+       "id": "stripeProbe",
+--- /dev/null
++++ b/src/FirstPlay.java
+@@ -0,0 +1,186 @@
++package io.github.ds2port;
++
++import android.app.Activity;
++import android.app.Dialog;
++import android.content.SharedPreferences;
++import android.graphics.Typeface;
++import android.os.SystemClock;
++import android.view.Gravity;
++import android.view.View;
++import android.view.Window;
++import android.view.WindowManager;
++import android.widget.Button;
++import android.widget.FrameLayout;
++import android.widget.LinearLayout;
++import android.widget.ScrollView;
++import android.widget.TextView;
++import android.widget.Toast;
++import static io.github.ds2port.LauncherStyle.*;
++import static io.github.ds2port.UiLang.t;
++
++/** Shown by the game process, including direct starts. Never reset by a preset or an update. */
++final class FirstPlay extends Dialog {
++    private static final int MATCH = -1, WRAP = -2;
++    private final ReadingTime clock = new ReadingTime();
++    private final Activity owner;
++    private final Runnable proceed;
++    private final Button go;
++    private final Runnable tick = this::refresh;
++    private boolean resumed, focused, drawn;
++    private int shown = -1;
++
++    private static SharedPreferences prefs(Activity owner) {
++        return owner.getSharedPreferences("ds2_first_play", Activity.MODE_PRIVATE);
++    }
++    static boolean confirmed(Activity owner) { return prefs(owner).getBoolean("confirmed",false); }
++
++    private int px(int n) { return dp(owner,n); }
++    private TextView line(String text, int size, boolean header) {
++        TextView v = new TextView(owner);
++        v.setText(text);
++        v.setTextSize(size);
++        v.setIncludeFontPadding(false);
++        v.setLineSpacing(px(2),1);
++        v.setTextColor(header ? ICE : WHITE);
++        if (header) {
++            v.setTypeface(Typeface.DEFAULT_BOLD);
++            v.setAccessibilityHeading(true);
++        }
++        return v;
++    }
++    private void topic(LinearLayout body, String heading, String note) {
++        TextView h = line(heading,15,true);
++        h.setPadding(0,px(11),0,px(3));
++        body.addView(h,new LinearLayout.LayoutParams(MATCH,WRAP));
++        body.addView(line(note,15,false),new LinearLayout.LayoutParams(MATCH,WRAP));
++    }
++    FirstPlay(Activity app, Runnable next) {
++        super(app,android.R.style.Theme_Material_NoActionBar);
++        owner=app;
++        proceed=next;
++        setOwnerActivity(app);
++        setCanceledOnTouchOutside(false);
++        setOnCancelListener(d -> cancelLaunch());
++        Window w=getWindow();
++        w.setStatusBarColor(BG);
++        w.setNavigationBarColor(BG);
++        FrameLayout safe = new FrameLayout(app);
++        safe.setBackgroundColor(BG);
++        FrameLayout margin = new FrameLayout(app);
++        margin.setPadding(px(10),px(7),px(10),px(7));
++        safe.addView(margin,new FrameLayout.LayoutParams(MATCH,MATCH));
++        LinearLayout card = new LinearLayout(app) {
++            @Override protected void onMeasure(int width, int height) {
++                super.onMeasure(MeasureSpec.makeMeasureSpec(Math.min(px(734),MeasureSpec.getSize(width)),MeasureSpec.EXACTLY),
++                    MeasureSpec.makeMeasureSpec(Math.min(px(405),MeasureSpec.getSize(height)),MeasureSpec.EXACTLY));
++            }
++        };
++        card.setOrientation(LinearLayout.VERTICAL);
++        card.setPadding(px(18),px(13),px(18),px(12));
++        card.setBackground(shape(app,PANEL,LINE,16));
++        margin.addView(card,new FrameLayout.LayoutParams(MATCH,MATCH,Gravity.CENTER));
++        ScrollView view = new ScrollView(app);
++        view.setVerticalScrollBarEnabled(true);
++        view.setScrollbarFadingEnabled(false);
++        view.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
++        card.addView(view,new LinearLayout.LayoutParams(MATCH,0,1f));
++        LinearLayout body = new LinearLayout(app);
++        body.setOrientation(LinearLayout.VERTICAL);
++        body.setPadding(0,0,px(6),px(5));
++        view.addView(body,new ScrollView.LayoutParams(MATCH,WRAP));
++        body.addView(line(t("开始游戏前","Before you play"),21,true));
++        topic(body,t("01   画质与发热","01   Graphics and heat"),
++            t("默认使用 SMAA 1×。在「游戏设置 → 画面」把「抗锯齿」设为「关」可减少发热和卡顿，画面可能稍显模糊。",
++              "SMAA 1× is the default. In Game settings → Video, turn Anti-aliasing off to reduce heat and stutter. The picture may look slightly softer."));
++        topic(body,t("02   花屏排查与反馈","02   Graphics and feedback"),
++            t("花屏或拉丝时，在「游戏设置 → 画面 → 故障排查」将「缓冲区兼容模式」改为「有序上传」，保存后重启游戏。若仍异常或卡顿，点同页「导出诊断包」，附日志和复现步骤反馈。",
++              "For streaks or corruption, go to Game settings → Video → Troubleshooting and set Buffer compatibility to Ordered. Save and restart. If issues or stutters persist, tap Export diagnostics there and share the log with steps to reproduce."));
++        topic(body,t("03   操作与投稿","03   Controls and submissions"),
++            t("在「游戏设置 → 操控」切换操作方式。欢迎导出自定义按键配置，附上方案名和说明，向项目投稿。",
++              "Choose a control scheme in Game settings → Controls. To submit a custom layout, export its JSON and include the scheme name and a short description."));
++        LinearLayout actions = new LinearLayout(app);
++        actions.setOrientation(LinearLayout.HORIZONTAL);
++        actions.setPadding(0,px(8),0,0);
++        Button back = new Button(app);
++        button(back,false);
++        back.setText(t("返回","Back"));
++        back.setOnClickListener(v -> cancel());
++        go = new Button(app);
++        button(go,true);
++        go.setEnabled(false);
++        go.setOnClickListener(v -> accept());
++        LinearLayout.LayoutParams exit=new LinearLayout.LayoutParams(0,WRAP,2f);
++        exit.setMarginEnd(px(12));
++        actions.addView(back,exit);
++        actions.addView(go,new LinearLayout.LayoutParams(0,WRAP,3f));
++        card.addView(actions,new LinearLayout.LayoutParams(MATCH,WRAP));
++        setContentView(safe);
++        LauncherSettings.safeArea(w,safe);
++        w.setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT);
++        refresh();
++    }
++    @Override protected void onStart() {
++        super.onStart();
++        go.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
++            @Override public boolean onPreDraw() {
++                go.getViewTreeObserver().removeOnPreDrawListener(this);
++                go.postOnAnimation(() -> {
++                    if (isShowing()) { drawn=true;refresh(); }
++                });
++                return true;
++            }
++        });
++    }
++    @Override protected void onStop() {
++        drawn=false;
++        refresh();
++        super.onStop();
++    }
++    @Override public void onWindowFocusChanged(boolean focused) {
++        super.onWindowFocusChanged(focused);
++        this.focused=focused;
++        if (go!=null) refresh();
++    }
++    void resumed(boolean value) { resumed=value; refresh(); }
++
++    private void refresh() {
++        long now=SystemClock.uptimeMillis();
++        clock.setActive(resumed && focused && drawn && isShowing() &&
++            !owner.isFinishing() && !owner.isDestroyed(),now);
++        go.removeCallbacks(tick);
++        int seconds=clock.seconds(now);
++        go.setEnabled(clock.reading() && seconds==0);
++        if (shown!=seconds) {
++            shown=seconds;
++            go.setText(seconds==0?t("确认并启动","Confirm and play"):
++                t("请阅读 · "+seconds+" 秒","Read · "+seconds+" s"));
++            go.setTextColor(seconds==0?INK:WHITE);
++            go.setBackground(action(owner,seconds==0?ICE:0xff283f4b,0,10));
++            if (seconds==0) go.announceForAccessibility(go.getText());
++        }
++        if (clock.reading() && seconds>0)
++            go.postDelayed(tick,clock.remaining(now)-(seconds-1)*1000L);
++    }
++    private void accept() {
++        refresh();
++        if (!clock.finish(true,SystemClock.uptimeMillis())) return;
++        go.removeCallbacks(tick);
++        go.setEnabled(false);
++        // The :game process may exit as soon as play ends. Persist this tiny flag before loading.
++        if (!prefs(owner).edit().putBoolean("confirmed",true).commit())
++            Toast.makeText(owner,t("提示状态保存失败，下次可能再次显示。","Could not save this choice. The tips may appear again."),Toast.LENGTH_LONG).show();
++        dismiss();
++        if (!owner.isFinishing() && !owner.isDestroyed()) proceed.run();
++    }
++    private void cancelLaunch() {
++        if (!clock.finish(false,SystemClock.uptimeMillis())) return;
++        go.removeCallbacks(tick);
++        if (!owner.isFinishing() && !owner.isDestroyed()) owner.finish();
++    }
++    void dispose() {
++        setOnCancelListener(null);
++        go.removeCallbacks(tick);
++        clock.finish(false,SystemClock.uptimeMillis());
++        if(isShowing())dismiss();
++    }
++}
+--- a/src/GameActivity.java
++++ b/src/GameActivity.java
+@@ -21,6 +21,7 @@
+     private static final String TAG = "DS2Port";
+ 
+     private GamePower guard;
++    private FirstPlay firstPlay;
+     @Override public void onTrimMemory(int level) {
+         super.onTrimMemory(level);
+         if(guard!=null)guard.trim(level);
+@@ -57,7 +58,7 @@
+     native boolean nativeOverlayDirectLook(float x, float y, boolean aimed, int style);
+     native void nativeOverlayClearLook();
+     native void nativeOverlayGyro(double t,float x,float y,int rotation,boolean aim,float gx,float gy);
+-    private native void nativeStripeProbe(boolean enabled, boolean ordered);
++    private native void nativeStripeProbe(boolean enabled, int compatMode);
+     private GyroLook gyroLook;
+     void setGyroPath(int path) { if (gyroLook!=null) gyroLook.update(path); }
+ 
+@@ -114,7 +115,16 @@
+             finish();
+             return;
+         }
+-        prepareSaveStorage(source, extra, packs);
++        if (isFinishing() || isDestroyed()) return;
++        if (FirstPlay.confirmed(this)) {
++            prepareSaveStorage(source, extra, packs);
++        } else {
++            firstPlay = new FirstPlay(this, () -> {
++                firstPlay = null;
++                prepareSaveStorage(source, extra, packs);
++            });
++            firstPlay.show();
++        }
+     }
+ 
+     private void prepareSaveStorage(java.io.File source, java.io.File extra, ContentPacks packs) {
+@@ -146,7 +156,7 @@
+         System.loadLibrary("ds2");
+         LauncherSettings config=new LauncherSettings(this);
+         config.patch(packs);
+-        nativeStripeProbe(config.value("stripeProbe")==1,config.value("bufferCompat")==1);
++        nativeStripeProbe(config.value("stripeProbe")==1,config.value("bufferCompat"));
+         refreshMatch=new RefreshMatch(this,config.value("fps"),config.value("autoRefresh")==1,config.value("vsync")==1);
+         if(!nativeSettings(config.snapshot(refreshMatch.plan.cap),refreshMatch.plan.guestHz)){
+             android.widget.Toast.makeText(this,"启动器设置读取失败",android.widget.Toast.LENGTH_LONG).show();
+@@ -267,6 +277,7 @@
+ 
+     @Override
+     protected void onPause() {
++        if(firstPlay!=null)firstPlay.resumed(false);
+         if(refreshMatch!=null)refreshMatch.pause();
+         super.onPause();
+         guard.pause();
+@@ -279,11 +290,13 @@
+         super.onResume();
+         if(refreshMatch!=null)refreshMatch.resume();
+         guard.resume();
++        if(firstPlay!=null)firstPlay.resumed(true);
+         if (hardware != null) { hardware.resume(); nativePause(false); }
+     }
+ 
+     @Override
+     protected void onDestroy() {
++        if(firstPlay!=null){firstPlay.dispose();firstPlay=null;}
+         if(refreshMatch!=null)refreshMatch.pause();
+         if(!started && saveLease!=null)saveLease.close();
+         setGyroPath(0);
+--- a/src/LauncherHome.java
++++ b/src/LauncherHome.java
+@@ -33,6 +33,7 @@
+     LauncherHome(Activity app,LauncherSettings settings,View files,Runnable refresh,Runnable start,
+                  Runnable saves,Runnable export,Runnable language){
+         super(app);this.app=app;this.settings=settings;this.start=start;this.refresh=refresh;
++        settings.exportDiagnostics=export;
+         setBackgroundColor(BG);
+         left=column();right=column();
+         left.setPadding(d(18),d(14),d(18),d(2));right.setPadding(d(18),0,d(18),d(22));
+--- a/src/LauncherSettings.java
++++ b/src/LauncherSettings.java
+@@ -30,6 +30,7 @@
+         TEXT=LauncherStyle.WHITE, MUTED=LauncherStyle.MUTED, ACCENT=LauncherStyle.ICE;
+     private static final int MATCH=-1,WRAP=-2;
+     private final Activity app;
++    Runnable exportDiagnostics;
+     private static final String PROJECT_URL="https://github.com/SomJsA/DeadSpace2-PC2ARM64";
+     private final SharedPreferences store;
+     private final JSONObject spec;
+@@ -248,7 +249,7 @@
+                 current.setMaxWidth(Math.max(dp(98),app.getResources().getDisplayMetrics().widthPixels*2/5));
+                 current.setPadding(dp(12),0,0,0);row.addView(current);
+                 row.setOnClickListener(v->new AlertDialog.Builder(app,android.R.style.Theme_Material_Dialog_Alert)
+-                    .setTitle(f.displayTitle()).setSingleChoiceItems(f.displayLabels(),f.index,(d,k)->{
++                    .setTitle(f.id.equals("bufferCompat") ? UiLang.t("缓冲区兼容模式\n1–4 预计由快到慢","Buffer compatibility\n1–4 by estimated speed") : f.displayTitle()).setSingleChoiceItems(f.displayLabels(),f.index,(d,k)->{
+                         f.index=k;
+                         if(f.id.equals("mode")&&page==0){d.dismiss();build();return;}
+                         current.setText(f.displayLabel()+"  ›");row.setContentDescription(f.displayTitle()+"　"+f.displayLabel());d.dismiss();
+@@ -325,6 +326,7 @@
+             paragraph(UiLang.t("需要报告问题时，才在「全部设置项 → 调试」打开状态诊断悬浮窗。普通游玩默认关闭。", "Enable the state diagnostic overlay under All settings → Debug only when collecting a report. It is off during normal play."));
+         }
+         int tab;
++        boolean diagnosticsOpen;
+         final GameRumble.Preview preview=new GameRumble.Preview();
+         @Override public void onWindowFocusChanged(boolean focus){
+             super.onWindowFocusChanged(focus);
+@@ -349,9 +351,23 @@
+             if(tab==0)controls();
+             else if(tab==1)rumbleFields();
+             else if(tab==2){
++                LinearLayout tools=box(true);
++                String label=diagnosticsOpen?UiLang.t("收起故障排查","Hide troubleshooting"):UiLang.t("故障排查","Troubleshooting");
++                Button toggle=button(label,()->{diagnosticsOpen=!diagnosticsOpen;build();},false);
++                toggle.setSelected(diagnosticsOpen);
++                flex(tools,toggle,1,0);
++                if(exportDiagnostics!=null)
++                    flex(tools,button(UiLang.t("导出诊断包","Export diagnostics"),exportDiagnostics,false),1,8);
++                line(body,tools,7);
++                if(diagnosticsOpen){
++                    field(findField("bufferCompat"));
++                    paragraph(UiLang.t("建议同一存档依次试 4 → 2 → 3。每次保存并重启，单独导出日志。比较卡顿时请关闭下方的花屏诊断。",
++                        "Try 4 → 2 → 3 with the same save. Save your settings, restart and export each run separately. Leave Graphics diagnostics off when comparing stutter."));
++                    field(findField("stripeProbe"));
++                }
+                 for(String group:new String[]{"显示","图像细节"}){
+                     title(UiLang.section(group));
+-                    for(Field f:items)if(f.section.equals(group))field(f);
++                    for(Field f:items)if(f.section.equals(group)&&!f.id.equals("bufferCompat")&&!f.id.equals("stripeProbe"))field(f);
+                 }
+             }else{
+                 title(UiLang.section("声音与字幕"));
+@@ -412,8 +428,8 @@
+             line(body,button(UiLang.t("DV 机小巧思  ·  编辑按键  ›","DV Compact  ·  Edit controls  ›"),()->app.startActivity(
+                 new android.content.Intent(app,SomEditor.class).putExtra("mode",SomProfiles.DV)),false),8);
+             line(body,button(UiLang.t("小巧思操作说明","Control scheme guide"),()->{page=5;build();},false),8);
+-            paragraph(UiLang.t("两个方案分别保存位置、显示和手势。导入导出位于编辑器的偏好菜单。",
+-                    "Each scheme keeps its own positions, visibility and gestures. Import and export are in the editor’s Preferences menu."));
++            paragraph(UiLang.t("两个方案分别保存位置、显示和手势。可在「编辑按键 → 偏好」导出 JSON，附上方案名和操作说明向项目投稿。",
++                    "Each scheme saves its own layout and gestures. Use Edit controls → Preferences to import or export JSON. To submit a layout, include its name and a short guide."));
+         }
+ 
+         void build(){
+--- /dev/null
++++ b/src/ReadingTime.java
+@@ -0,0 +1,27 @@
++package io.github.ds2port;
++
++/** Foreground time only. A deadline is never an affirmative answer. */
++final class ReadingTime {
++    private static final long REQUIRED_MS = 5000L;
++    private long elapsed, since;
++    private boolean active, closed;
++
++    private long elapsedAt(long now) {
++        return elapsed + (active && now > since ? now - since : 0L);
++    }
++    void setActive(boolean next, long now) {
++        if (closed || active == next) return;
++        elapsed = Math.min(REQUIRED_MS, elapsedAt(now));
++        since = now;
++        active = next;
++    }
++    long remaining(long now) { return Math.max(0L, REQUIRED_MS - elapsedAt(now)); }
++    int seconds(long now) { return (int)((remaining(now) + 999L) / 1000L); }
++    boolean reading() { return active && !closed; }
++    boolean finish(boolean accept, long now) {
++        if (closed || (accept && (!active || remaining(now) != 0))) return false;
++        setActive(false, now);
++        closed = true;
++        return true;
++    }
++}
+--- a/src/UiLang.java
++++ b/src/UiLang.java
+@@ -87,7 +87,7 @@
+             case "directLook": return "Standard and Boosted use swipe distance on the ground and in flight. Boosted turns about 33% farther. Original keeps stick response.";
+             case "gyroMode": return "Works on the ground and in flight. Pauses in menus, when focus is lost or when a controller takes over.";
+             case "gyroSpeed": return "Independent of swipe sensitivity. At 100%, a 10° rotation requests a 10° turn.";
+-            case "bufferCompat": return "Test for stretched geometry or stripes. Uses ordered buffer updates. May lower frame rate. Save and restart the game.";
++            case "bufferCompat": return "Options 1–4 are ranked by estimated speed, fastest first. Drivers vary. Try Ordered for corruption, then 2 or 3 for stutter. The last three are diagnostic only. Save and restart the game.";
+             case "stripeProbe": return "Samples the game frame and display output for up to 15 minutes. Logs statistics only. May lower frame rate. Leave off for the first comparison.";
+             case "af": return "Sharpen angled surfaces, up to the device limit.";
+             case "sensitivity": return "Controls right-side swipes. Increases are more gradual above 300%.";
+@@ -119,7 +119,8 @@
+         if ("gyroSpeed".equals(id)) return new String[]{"25%","50%","75%","100%","125%","150%","175%","200%","250%","300%","350%","400%"}[index];
+         if ("flightSensitivity".equals(id))return index==0?"Follow look":zh;
+         if ("kinesisSensitivity".equals(id))return index==0?"Follow aim":zh;
+-        if ("kinesisLock".equals(id)||"stripeProbe".equals(id)||"bufferCompat".equals(id)) return new String[]{"Off","On"}[index];
++        if ("bufferCompat".equals(id)) return new String[]{"1 · Off (default)","2 · Sync map","3 · Staged","4 · Ordered (was On)","Test · Timing only","Test · Index only","Test · Vertex only"}[index];
++        if ("kinesisLock".equals(id)||"stripeProbe".equals(id)) return new String[]{"Off","On"}[index];
+         if ("rumbleEnabled".equals(id)) return index==0?"Off":"On";
+         if ("rumbleMode".equals(id)) return new String[]{"Auto","Controller only","Device only"}[index];
+         if ("mode".equals(id)) return new String[]{"SomJs Compact","DV Compact","XInput gamepad (no overlay)","Dual stick","Latter_Brilliant compat"}[index];

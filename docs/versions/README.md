@@ -1,5 +1,11 @@
 # 版本记录
 
+## R1.0.0 正式版
+
+Android 与 iOS 统一为 **1.0.0（95）**。两端加入一次性启动提示。Android 在正式包内提供四档缓冲模式与三项专项排查，默认关闭。骁龙 865 可按 4 → 2 → 3 复测花屏和卡顿。
+
+[双端下载](https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.0) · [校验值](R1.0.0.json) · [更新说明与日志导出](r1.0.0-release-notes.md) · [中文指南](r1.0.0-guide.zh-Hans.md) · [English guide](r1.0.0-guide.en.md) · [Latter_Brilliant 操作图](../controls/README.md)
+
 ## R0.9.6 正式版
 
 Android 构建 **92** 和 iOS 构建 **40** 同步更新到 **0.85.6**。触屏转向手感大幅提升，灵敏度调整幅度很大。默认增强，过快可选标准或原版。 默认改用 SMAA 1×，原 FXAA 用户升级时会切换并提示一次。关闭状态保持不变。
