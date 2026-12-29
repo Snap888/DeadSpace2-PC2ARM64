@@ -1,10 +1,6 @@
 name: Build Dead Space 2 Android APK
 
 on:
-  push:
-    branches: [main, mod]
-  pull_request:
-    branches: [main, mod]
   workflow_dispatch:
     inputs:
       version:
