@@ -158,6 +158,10 @@ def main():
                         help="A 64-bit game: package build/android/lib<library>.so made by tools/build_android64.py with "
                              "the DXVK bridge library, libc++ and, when built, the Turnip driver")
     args = parser.parse_args()
+    # Reconstruct the app source from the reviewed Android host tree. This is
+    # also run by CI before validation, but keeping it here makes local builds
+    # reproducible from a clean checkout.
+    run(sys.executable, ROOT / "tools/prepare_android_app.py")
     strip = port.llvm_bin() / "llvm-strip.exe"
     tools = port.build_tools()
     android = port.android_jar()
