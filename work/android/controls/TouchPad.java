@@ -65,7 +65,7 @@ class TouchPad extends View {
     TouchPad(GameActivity a) {
         super(a);
         game = a;
-        setContentDescription("虚拟按键");
+        setContentDescription(game.uiText("Экранные кнопки", "Touch controls"));
         pen.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         pen.setTextAlign(Paint.Align.CENTER);
     }
@@ -81,7 +81,7 @@ class TouchPad extends View {
     private void layoutKeys() {
         keys.clear();
         float right = getWidth()/unit, bottom = getHeight()/unit;
-        key(right-1.16f, .76f, 1.56f, collapsed ? "按键" : "隐藏", HIDE);
+        key(right-1.16f, .76f, 1.56f, collapsed ? game.uiText("Кнопки", "Buttons") : game.uiText("Скрыть", "Hide"), HIDE);
         if (collapsed) return;
         if (controller && openingMinimal) {
             float x=2.26f, y=bottom-2.12f;
@@ -94,12 +94,12 @@ class TouchPad extends View {
             // The opening/menu layer is still a real gamepad surface.  Do not
             // send Enter/Escape here: the guest treats menu confirmation and
             // cancellation as XInput A/B, just like the regular overlay.
-            key(right-1.35f,y,1.65f,"确认",0x1000);
-            key(right-3.35f,y,1.65f,"取消",0x2000);
+            key(right-1.35f,y,1.65f,game.uiText("ОК", "OK"),0x1000);
+            key(right-3.35f,y,1.65f,game.uiText("Отмена", "Cancel"),0x2000);
             return;
         }
         if (controller) {
-            if(flexible)key(1.46f,.76f,2.1f,smart ? "智能  ›" : "双杆  ›",PAD);
+            if(flexible)key(1.46f,.76f,2.1f,smart ? game.uiText("Авто  ›", "Smart  ›") : game.uiText("Два стика  ›", "Dual stick  ›"),PAD);
             key(right/2-1.04f,.76f,1.82f,"Back",0x20);
             key(right/2+1.04f,.76f,1.82f,"Start",0x10);
             key(1.2f,2.02f,1.62f,"LT",LT);
@@ -133,20 +133,20 @@ class TouchPad extends View {
             axisY=y*unit;
             return;
         }
-        key(1.46f,.76f,2.1f,moveMode ? "切换菜单" : "切换移动",LAYOUT);
-        key(3.64f,.76f,1.76f,"键盘  ›",PAD);
+        key(1.46f,.76f,2.1f,moveMode ? game.uiText("Меню", "Menu") : game.uiText("Движение", "Move"),LAYOUT);
+        key(3.64f,.76f,1.76f,game.uiText("Клавиатура  ›", "Keyboard  ›"),PAD);
         float x = 2.26f, y = bottom-2.12f;
         key(x,y-1.06f,1,moveMode ? "W" : "▲", moveMode ? 'W' : 38);
         key(x-1.06f,y,1,moveMode ? "A" : "◀", moveMode ? 'A' : 37);
         key(x,y+1.06f,1,moveMode ? "S" : "▼", moveMode ? 'S' : 40);
         key(x+1.06f,y,1,moveMode ? "D" : "▶", moveMode ? 'D' : 39);
-        key(right-1.35f,y,1.65f,moveMode ? "E" : "确认",moveMode ? 'E' : 13);
-        key(right-2.45f,y+1.12f,1.84f,"空格",32);
-        key(right-3.35f,y,1.65f,moveMode ? "左键" : "返回",moveMode ? 1 : 27);
+        key(right-1.35f,y,1.65f,moveMode ? "E" : game.uiText("ОК", "OK"),moveMode ? 'E' : 13);
+        key(right-2.45f,y+1.12f,1.84f,game.uiText("Пробел", "Space"),32);
+        key(right-3.35f,y,1.65f,moveMode ? game.uiText("ЛКМ", "LMB") : game.uiText("Назад", "Back"),moveMode ? 1 : 27);
         if (moveMode) {
-            key(right-1.84f,y-1.15f,1.8f,"右键",2);
+            key(right-1.84f,y-1.15f,1.8f,game.uiText("ПКМ", "RMB"),2);
             key(4.65f,y+1.06f,1.65f,"Shift",16);
-            key(right-3.35f,.76f,1.65f,"返回",27);
+            key(right-3.35f,.76f,1.65f,game.uiText("Назад", "Back"),27);
         }
     }
     @Override protected void onDraw(Canvas c) {
@@ -192,7 +192,7 @@ class TouchPad extends View {
         if (left) {
             pen.setTextSize(unit*(active?.29f:.24f));
             pen.setColor(active ? 0xff062027 : 0xd5e4fbfd);
-            String label=sprint ? "疾跑" : (ax!=0 || ay!=0) ? "慢走" : "推远跑";
+            String label=sprint ? game.uiText("Бег", "Sprint") : (ax!=0 || ay!=0) ? game.uiText("Шаг", "Walk") : game.uiText("Автобег", "Auto run");
             c.drawText(label,cx,cy-(pen.ascent()+pen.descent())*.5f,pen);
         }
     }
