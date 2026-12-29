@@ -11,8 +11,9 @@ import java.util.Locale;
 
 /** Android data whitelist and compatibility checks. No code from the PC directory is loaded. */
 final class ContentPacks {
-    static final String[] BASE = { "DS2DAT0.DAT", "DS2DAT1.DAT", "DS2DAT6.DAT",
-            "DS2DAT7.DAT", "DS2DAT8.DAT", "DS2DAT9.DAT" };
+    static final String[] BASE = { "DS2DAT0.DAT", "DS2DAT1.DAT", "DS2DAT6.DAT" };
+    // These packs are accepted when present, but are not required for the base-game launch.
+    static final String[] OPTIONAL_BASE = { "DS2DAT7.DAT", "DS2DAT8.DAT", "DS2DAT9.DAT" };
     static final String EPISODE = "DS2DAT2.DAT", ICONS = "DS2DAT3.DAT", INI = "MarkerPatch.ini";
     static final String[] OPTIONAL = { EPISODE, ICONS };
     static final int MAX_INI = 64 * 1024;
@@ -26,6 +27,7 @@ final class ContentPacks {
         if (BASE[0].equalsIgnoreCase(path)) return BASE[0];
         if (patchOnly) return null;
         for (String pack : BASE) if (pack.equalsIgnoreCase(path)) return pack;
+        for (String pack : OPTIONAL_BASE) if (pack.equalsIgnoreCase(path)) return pack;
         if (path.matches("(?i)movies/en/[a-z0-9_. -]+\\.vp6")) return path.toLowerCase(Locale.ROOT);
         return null;
     }
@@ -132,6 +134,11 @@ final class ContentPacks {
             }
         }
         for (String name : BASE) checkArchive(pick(base, extra, name), false);
+        // Validate optional packs if supplied; absence of DAT7-DAT9 is not an installation error.
+        for (String name : OPTIONAL_BASE) {
+            File optional = pick(base, extra, name);
+            if (optional.isFile()) checkArchive(optional, false);
+        }
         File dat2 = pick(base, extra, EPISODE), dat3 = pick(base, extra, ICONS);
         if (dat2.exists()) {
             result.severed = checkArchive(dat2, true);
