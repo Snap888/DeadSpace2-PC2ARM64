@@ -1,0 +1,62 @@
+name: Validate Dead Space 2 Android launcher
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - "work/android/**"
+      - "tools/prepare_android_app.py"
+      - "ext/android-port-launcher/**"
+      - ".github/workflows/validate-android-app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android compile platform
+        run: sdkmanager "platforms;android-37" "build-tools;36.0.0"
+
+      - name: Stage game activity and launcher
+        run: |
+          python tools/prepare_android_app.py
+          python ext/android-port-launcher/tools/launcher.py check --spec android/port.json
+          python ext/android-port-launcher/tools/icons.py check android/app/res
+          python ext/android-port-launcher/tools/launcher.py prepare \
+            --spec android/port.json \
+            --manifest android/app/AndroidManifest.xml \
+            --out build/launcher-validation
+
+      - name: Compile all Android Java sources
+        shell: bash
+        run: |
+          mkdir -p build/java-classes
+          mapfile -t SOURCES < <(find android/app/src build/launcher-validation/src -type f -name '*.java' | sort)
+          test "${#SOURCES[@]}" -gt 0
+          javac --release 8 -encoding UTF-8 \
+            -cp "$ANDROID_HOME/platforms/android-37/android.jar" \
+            -d build/java-classes "${SOURCES[@]}"
