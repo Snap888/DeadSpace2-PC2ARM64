@@ -161,7 +161,7 @@ manifest = json.loads((root / "dependencies-vkd3d.json").read_text(encoding="utf
 tree = root / "reference/vkd3d"
 actual = {}
 for path in sorted(p for p in tree.rglob("*") if p.is_file()):
-    data = path.read_bytes().replace(b"\\r\\n", b"\\n").replace(b"\\r", b"\\n")
+    data = path.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
     actual[path.relative_to(root).as_posix()] = hashlib.sha256(data).hexdigest()
 if actual != manifest["files"]:
     missing = sorted(set(manifest["files"]) - set(actual))
