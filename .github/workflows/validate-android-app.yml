@@ -52,6 +52,9 @@ jobs:
       - name: Parse the APK workflow YAML
         run: ruby -e 'require "yaml"; YAML.load_file(".github/workflows/build-apk.yml")'
 
+      - name: Install disassembler test dependencies
+        run: python -m pip install "capstone==5.0.7" "pefile==2024.8.26" pyelftools
+
       - name: Validate and patch the pinned x86 disassembler
         run: |
           python -m py_compile tools/patch_ds2_disasm.py tools/prepare_android_app.py tools/validate_aot_bundle.py tools/prepare_globals.py ext/android-port-build/tools/build_android.py ext/android-port-build/tools/build_apk.py
