@@ -130,6 +130,12 @@ def patch(source: str) -> str:
     )
     source = replace_once(
         source,
+        '    print(f"[*] Functions: {len(funcs)}  (thunks={thunks}, leaves={leaves})")\\n',
+        '    print(f"[*] Functions: {len(func_addrs)}  (thunks={thunks}, leaves={leaves})")\\n',
+        "function count summary",
+    )
+    source = replace_once(
+        source,
         """    intervals = sorted((f.address, min(f.end, info.code_end)) for f in funcs
                        if f.end > f.address)
 """,
