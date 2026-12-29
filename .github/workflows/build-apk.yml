@@ -1,0 +1,94 @@
+name: Build Dead Space 2 Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: APK version name
+        required: true
+        default: 1.0.6
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ds2-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-apk:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: mod
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android toolchain
+        shell: pwsh
+        run: |
+          sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;36.0.0" "ndk;27.2.12479018"
+          if ($LASTEXITCODE -ne 0) { throw "Android SDK installation failed" }
+
+      - name: Install Python build dependencies
+        run: python -m pip install --upgrade pefile capstone pyelftools
+
+      - name: Check full game build inputs
+        shell: pwsh
+        run: |
+          $required = @(
+            "android/app/AndroidManifest.xml",
+            "android/port.json",
+            "generated",
+            "inputs/game/deadspace2.exe",
+            "ext/android-port-native-libs/build/dxvk/build-receipt.json",
+            "ext/android-port-native-libs/build/native-audio/build-receipt.json",
+            "ext/android-port-native-libs/build/turnip-runtime/build-receipt.json",
+            "ext/android-port-native-libs/build/vkd3d/receipt.json"
+          )
+          $missing = @($required | Where-Object { -not (Test-Path $_) })
+          if ($missing.Count -gt 0) {
+            Write-Host "The repository snapshot does not contain the complete private/generated Android port build inputs:"
+            $missing | ForEach-Object { Write-Host " - $_" }
+            throw "Cannot build a playable APK until these project inputs and generated native dependencies are supplied. No game data is downloaded or embedded by this workflow."
+          }
+
+      - name: Build ARM64 APK
+        shell: pwsh
+        run: |
+          python ext/android-port-build/tools/build_apk.py --version "${{ inputs.version }}"
+          if ($LASTEXITCODE -ne 0) { throw "APK build failed" }
+
+      - name: Verify APK exists
+        shell: pwsh
+        run: |
+          $apk = "build/apk/ds2.apk"
+          if (-not (Test-Path $apk)) { throw "Expected APK not found: $apk" }
+          Get-FileHash $apk -Algorithm SHA256 | Format-List
+
+      - name: Upload APK and build receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: DeadSpace2-Android-ARM64-${{ inputs.version }}
+          path: |
+            build/apk/ds2.apk
+            build/apk/ds2.json
+          if-no-files-found: error
+          retention-days: 14
