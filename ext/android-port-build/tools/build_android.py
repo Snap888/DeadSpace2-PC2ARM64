@@ -306,9 +306,45 @@ def generated_sources(folder):
         if report.get("status") != "GENERATED":
             raise ValueError(f"Static generation is incomplete: {name}")
         image = folder / "input" / spec["file"]
-        if sha(image) != report.get("image_sha256") or report.get("original_sha256") != spec["sha256"]:
-            raise ValueError(f"Generated input hash differs from its report: {name}")
-        pinned[image] = sha(image)
+        if image.is_file():
+            image_sha = sha(image)
+            if image_sha != report.get("image_sha256") or report.get("original_sha256") != spec["sha256"]:
+                raise ValueError(f"Generated input hash differs from its report: {name}")
+            pinned[image] = image_sha
+        else:
+            # Termux deliberately excludes the proprietary EXE from the upload.
+            # Accept the offline lift only when its build manifest binds every
+            # generated artifact to the configured EXE hash.
+            bundle_path = ROOT / "build-input-bundle.json"
+            if not bundle_path.is_file():
+                raise ValueError(f"Missing executable and offline AOT manifest: {bundle_path}")
+            bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
+            expected = {
+                "format": 2,
+                "project": "Snap888/DeadSpace2-PC2ARM64",
+                "game_executable_sha256": spec["sha256"],
+                "disassembler_patch": "ds2-low-memory-v1",
+                "capstone_version": "5.0.7",
+                "game_executable_included": False,
+                "game_assets_included": False,
+            }
+            if any(bundle.get(key) != value for key, value in expected.items()):
+                raise ValueError(f"Offline AOT manifest does not match the configured executable: {name}")
+            if name not in bundle.get("generated_modules", []):
+                raise ValueError(f"Offline AOT manifest does not include module: {name}")
+            checks = {
+                "generated_report_sha256": report_path,
+                "modules_sha256": folder / "modules.inc",
+                "dispatch_sha256": folder / "dispatch.c",
+                "globals_sha256": folder / "input/ds2-globals.bin",
+                "pe_tables_sha256": ROOT / "android/game/pe_tables.inc",
+            }
+            for field, path in checks.items():
+                if not path.is_file() or bundle.get(field) != sha(path):
+                    raise ValueError(f"Offline AOT bundle integrity check failed: {path}")
+            if report.get("image_sha256") != spec["sha256"] or report.get("original_sha256") != spec["sha256"]:
+                raise ValueError(f"Offline AOT report has a different EXE hash: {name}")
+            pinned[bundle_path] = sha(bundle_path)
         pinned[report_path] = sha(report_path)
         for relative in report["sources"]:
             source = (directory / relative).resolve()
@@ -371,10 +407,30 @@ def main():
     lifted, pinned = generated_sources(generated)
     # All x86 instructions are lifted. Link only data and switch tables.
     if GAME_BUILD.get("edition") == "ds2":
-        subprocess.run([sys.executable, "-B", str(ROOT / "tools/prepare_globals.py"),
-                        "--generated", str(generated)], check=True)
         globals_path = generated / "input/ds2-globals.bin"
+        exe_path = generated / "input/deadspace2.exe"
+        pe_tables = ROOT / "android/game/pe_tables.inc"
+        bundle_path = ROOT / "build-input-bundle.json"
+        if exe_path.is_file():
+            subprocess.run([sys.executable, "-B", str(ROOT / "tools/prepare_globals.py"),
+                            "--generated", str(generated)], check=True)
+        else:
+            # The AOT archive already contains the EXE-derived globals and PE
+            # tables. Revalidating their hashes avoids requiring the original
+            # 63 MiB executable a second time in the Windows APK job.
+            if not bundle_path.is_file():
+                raise ValueError("Missing offline AOT manifest for precomputed PE globals")
+            bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
+            if (bundle.get("format") != 2 or
+                    bundle.get("game_executable_sha256") != json.loads((ROOT / "config/modules.json").read_text())["modules"][0]["sha256"] or
+                    not globals_path.is_file() or not pe_tables.is_file() or
+                    bundle.get("globals_sha256") != sha(globals_path) or
+                    bundle.get("pe_tables_sha256") != sha(pe_tables)):
+                raise ValueError("Precomputed PE globals do not match the offline AOT manifest")
+            print("Reusing hash-verified PE globals from the Termux AOT bundle", flush=True)
         pinned[globals_path] = sha(globals_path)
+        if bundle_path.is_file():
+            pinned[bundle_path] = sha(bundle_path)
     pinned.update(native_pinned)
     out = args.output.resolve()
     if args.shared and out == ROOT / f"build/android/{port.LIBRARY}-arm64":
