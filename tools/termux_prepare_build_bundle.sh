@@ -23,7 +23,8 @@ Options:
   --upload          Upload archive to GitHub Release using gh CLI
   --help            Show this help
 
-The script accepts only the exact executable revision pinned by config/modules.json.
+The script accepts any Dead Space 2 executable that the analysis/lifter tools can process.
+No SHA-256 allowlist is enforced. The detected hash is recorded in bundle metadata.
 The executable itself and the game's DAT/movie assets are NEVER included in the archive.
 EOF
 }
@@ -73,15 +74,12 @@ fi
 ROOT="$(realpath "$WORK")"
 cd "$ROOT"
 
-EXPECTED="$(python -c 'import json; print(json.load(open("config/modules.json"))["modules"][0]["sha256"])')"
+# Deliberately do not enforce the executable SHA-256 allowlist. Different
+# releases/modifications can proceed to PE parsing and disassembly; downstream
+# tools remain responsible for rejecting structures they cannot process.
 ACTUAL="$(sha256sum "$EXE" | awk '{print $1}')"
-if [[ "$ACTUAL" != "$EXPECTED" ]]; then
-  echo "ERROR: unsupported Dead Space 2 executable revision." >&2
-  echo "Expected SHA-256: $EXPECTED" >&2
-  echo "Found SHA-256:    $ACTUAL" >&2
-  echo "No generated code was produced." >&2
-  exit 3
-fi
+echo "Executable SHA-256: $ACTUAL"
+echo "SHA-256 allowlist check: DISABLED"
 
 mkdir -p inputs/game analysis/catalog generated
 cp "$EXE" inputs/game/deadspace2.exe
@@ -136,7 +134,7 @@ cat > "$STAGE/build-input-bundle.json" <<EOF
   "project": "Snap888/DeadSpace2-PC2ARM64",
   "source_branch": "$BRANCH",
   "source_commit": "$(git rev-parse HEAD)",
-  "game_executable_sha256": "$EXPECTED",
+  "game_executable_sha256": "$ACTUAL",
   "game_executable_included": false,
   "game_assets_included": false,
   "generated_modules": ["deadspace2"],
