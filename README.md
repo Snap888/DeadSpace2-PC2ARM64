@@ -93,3 +93,23 @@ The Save Manager imports and exports raw `.deadspace2saved` files. Android also 
 [Latter_Brilliant compat quick reference and interactive guide](docs/controls/README.md#english)
 
 See the [R1.0.5 English guide](docs/versions/r1.0.5-guide.en.md) and [known issues and log export](docs/versions/r1.0.5-release-notes.md#known-issues-and-diagnostic-reports).
+
+## Android APK build (Termux AOT bundle)
+
+The Android build uses the pinned Dead Space 2 executable hash in `config/modules.json`. The original EXE is analyzed on the device and is **not** included in the uploaded AOT archive or APK. The archive contains generated recompilation sources, the verified PE globals/tables, and a SHA-256 manifest.
+
+After pulling the latest `main`, generate a fresh bundle so the low-memory disassembler patch and pinned Capstone version are applied:
+
+```bash
+git clone --branch main https://github.com/Snap888/DeadSpace2-PC2ARM64.git ~/DeadSpace2-PC2ARM64
+cd ~/DeadSpace2-PC2ARM64
+bash tools/termux_prepare_build_bundle.sh \
+  --game-dir "/storage/emulated/0/Download/Dead Space 2" \
+  --work-dir "$PWD" \
+  --output "$HOME/ds2-aot-inputs.tar.gz" \
+  --upload
+```
+
+The script prints the archive HTTPS URL and SHA-256. Open [Build ARM64 APK](https://github.com/Snap888/DeadSpace2-PC2ARM64/actions/workflows/build-apk.yml), choose **Run workflow**, and provide both values as `bundle_url` and `bundle_sha256`. The build verifies the archive before compiling native dependencies, stages the Android launcher, and packages the APK without game data.
+
+The launcher source, adaptive icons, and Java sources are checked by [Android app validation](https://github.com/Snap888/DeadSpace2-PC2ARM64/actions/workflows/validate-android-app.yml).
