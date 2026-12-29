@@ -99,7 +99,7 @@ def integrate_game_activity(source: str) -> str:
     source = replace_once(
         source,
         """        if (source == null) {
-            android.widget.Toast.makeText(this, "请先准备 6 个 DAT 文件及 movies/en 目录", android.widget.Toast.LENGTH_LONG).show();
+            android.widget.Toast.makeText(this, uiText("Сначала выберите папку игры с шестью DAT-файлами и каталогом movies/en.", "Select the game folder containing the six DAT files and the movies/en directory."), android.widget.Toast.LENGTH_LONG).show();
             finish();
             return;
         }
