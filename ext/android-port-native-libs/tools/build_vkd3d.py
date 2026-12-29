@@ -40,7 +40,15 @@ INCLUDES = ['port', 'include', 'include/private', 'libs/vkd3d-shader', 'generate
 
 
 def sha(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    data = Path(path).read_bytes()
+    # Git for Windows may materialize text files with CRLF even when the pinned
+    # source archive and manifest use LF. Hash the canonical LF representation
+    # so checkout configuration cannot invalidate otherwise identical sources.
+    # This is intentionally limited to CRLF -> LF; all other byte changes remain
+    # detectable by the pinned SHA-256 manifest.
+    if b"\\r\\n" in data:
+        data = data.replace(b"\\r\\n", b"\\n")
+    return hashlib.sha256(data).hexdigest()
 
 
 def pinned_files():
