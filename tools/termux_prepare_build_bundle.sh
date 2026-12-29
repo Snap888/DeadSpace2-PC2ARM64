@@ -138,9 +138,39 @@ test -s android/game/pe_tables.inc
 
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
-mkdir -p "$STAGE/generated" "$STAGE/android/game"
+mkdir -p "$STAGE/generated" "$STAGE/android/game" "$STAGE/ext/android-port-native-libs/reference"
 cp -a generated/. "$STAGE/generated/"
 cp android/game/pe_tables.inc "$STAGE/android/game/pe_tables.inc"
+
+# vkd3d-shader is a pinned native build input, not generated AOT output. The
+# repository intentionally ignores reference/ trees, so preserve this exact
+# reviewed subset in the offline bundle instead of assuming a clean CI checkout
+# can see the Termux working copy.
+VKD3D_REF="ext/android-port-native-libs/reference/vkd3d"
+VKD3D_MANIFEST="ext/android-port-native-libs/dependencies-vkd3d.json"
+[[ -d "$VKD3D_REF" && -f "$VKD3D_MANIFEST" ]] || {
+  echo "Missing pinned vkd3d source tree: $VKD3D_REF" >&2
+  echo "Restore the vkd3d 2.1 reference subset before creating the CI bundle." >&2
+  exit 6
+}
+python - <<'PY'
+import hashlib, json
+from pathlib import Path
+root = Path("ext/android-port-native-libs")
+manifest = json.loads((root / "dependencies-vkd3d.json").read_text(encoding="utf-8"))
+tree = root / "reference/vkd3d"
+actual = {}
+for path in sorted(p for p in tree.rglob("*") if p.is_file()):
+    data = path.read_bytes().replace(b"\\r\\n", b"\\n").replace(b"\\r", b"\\n")
+    actual[path.relative_to(root).as_posix()] = hashlib.sha256(data).hexdigest()
+if actual != manifest["files"]:
+    missing = sorted(set(manifest["files"]) - set(actual))
+    extra = sorted(set(actual) - set(manifest["files"]))
+    changed = sorted(k for k in set(actual) & set(manifest["files"]) if actual[k] != manifest["files"][k])
+    raise SystemExit(f"vkd3d reference tree does not match its pin manifest; missing={missing[:5]}, extra={extra[:5]}, changed={changed[:5]}")
+print(f"Verified {len(actual)} pinned vkd3d reference files.")
+PY
+cp -a "$VKD3D_REF" "$STAGE/ext/android-port-native-libs/reference/"
 REPORT_SHA="$(sha256sum generated/deadspace2/report.json | awk '{print $1}')"
 MODULES_SHA="$(sha256sum generated/modules.inc | awk '{print $1}')"
 DISPATCH_SHA="$(sha256sum generated/dispatch.c | awk '{print $1}')"
