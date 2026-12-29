@@ -231,7 +231,7 @@ def native_dependencies(prepare=False):
         pin(path, item["sha256"])
         licenses.append(path)
     for name in ("LICENSE", "include/native/directx/COPYING.MinGW-w64.txt"):
-        path = NATIVE / "reference/dxvk" / name
+        path = NATIVE / "build/src/dxvk" / name
         pinned[path] = sha(path)
         licenses.append(path)
     # vkd3d-shader: the device's HLSL compiler (ext/android-win32-d3d9-host/host/hlsl_vkd3d.c), linked into the game's library.
