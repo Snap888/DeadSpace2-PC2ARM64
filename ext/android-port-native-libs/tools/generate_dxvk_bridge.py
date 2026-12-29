@@ -9,7 +9,7 @@ INTERFACES = ["IUnknown", "IDirect3D9", "IDirect3DDevice9", "IDirect3DResource9"
 SPECIAL = {"QueryInterface", "AddRef", "Release", "CreateDevice", "CreateAdditionalSwapChain", "Reset", "TestCooperativeLevel", "GetPresentParameters", "Present", "GetCreationParameters", "GetContainer", "Lock", "Unlock", "LockRect", "UnlockRect", "LockBox", "UnlockBox", "CreateVertexShader", "CreatePixelShader", "CreateVertexDeclaration", "DrawPrimitiveUP", "DrawIndexedPrimitiveUP", "GetFunction", "GetData", "GetPrivateData", "SetPrivateData", "FreePrivateData", "GetAdapterIdentifier", "GetAdapterMonitor", "GetDC", "ReleaseDC", "RegisterSoftwareDevice"}
 
 def main():
-    source = (ROOT / "reference/dxvk/include/native/directx/d3d9.h").read_text(encoding="utf-8")
+    source = (ROOT / "build/src/dxvk/include/native/directx/d3d9.h").read_text(encoding="utf-8")
     methods = {}
     for interface in INTERFACES:
         if interface == "IUnknown":
