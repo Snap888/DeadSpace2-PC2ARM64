@@ -1,63 +1,137 @@
-
 name: Build Dead Space 2 Android APK
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: APK version name
+        description: APK version name (leave empty to use AndroidManifest.xml)
+        required: false
+        default: ""
+        type: string
+      bundle_url:
+        description: HTTPS URL of ds2-aot-inputs.tar.gz uploaded from Termux
         required: true
-        default: 1.0.6
+        type: string
+      bundle_sha256:
+        description: SHA-256 of the Termux archive
+        required: true
         type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: ds2-apk-${{ github.ref }}
+  group: ds2-apk-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build-apk:
+    name: Build ARM64 APK
     runs-on: windows-latest
-    timeout-minutes: 180
+    timeout-minutes: 240
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          submodules: recursive
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: "3.12"
 
       - name: Set up JDK
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: "21"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android toolchain
+      # The setup-android action currently asks sdkmanager for the removed
+      # legacy "tools" package. Use the runner's installed command-line tools.
+      - name: Install Android SDK packages
         shell: pwsh
         run: |
-          sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;36.0.0" "ndk;27.2.12479018"
-          if ($LASTEXITCODE -ne 0) { throw "Android SDK installation failed" }
+          $sdk = "C:\Android\android-sdk"
+          $manager = Join-Path $sdk "cmdline-tools/16.0/bin/sdkmanager.bat"
+          if (-not (Test-Path $manager)) {
+            $manager = Get-ChildItem (Join-Path $sdk "cmdline-tools") -Filter sdkmanager.bat -Recurse |
+              Select-Object -First 1 -ExpandProperty FullName
+          }
+          if (-not $manager -or -not (Test-Path $manager)) {
+            throw "Android sdkmanager.bat was not found under $sdk"
+          }
+          "ANDROID_HOME=$sdk" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "ANDROID_SDK_ROOT=$sdk" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "$sdk\platform-tools" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          & $manager "--sdk_root=$sdk" --licenses
+          if ($LASTEXITCODE -ne 0) { throw "Android SDK license acceptance failed" }
+          & $manager "--sdk_root=$sdk" "platform-tools" "platforms;android-37.0" "build-tools;36.0.0" "ndk;27.2.12479018"
+          if ($LASTEXITCODE -ne 0) { throw "Android SDK package installation failed" }
 
       - name: Install Python build dependencies
-        run: python -m pip install --upgrade pefile capstone pyelftools
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed" }
+          python -m pip install pefile capstone pyelftools
+          if ($LASTEXITCODE -ne 0) { throw "Python dependency installation failed" }
 
-      - name: Check full game build inputs
+      - name: Test launcher and all language tables
+        shell: pwsh
+        run: |
+          python ext/android-port-launcher/tests/run_tests.py
+          if ($LASTEXITCODE -ne 0) { throw "Launcher tests failed (including Russian/German/Polish text-table checks)" }
+
+      - name: Restore generated AOT inputs from Termux archive
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        env:
+          BUNDLE_URL: ${{ inputs.bundle_url }}
+          BUNDLE_SHA256: ${{ inputs.bundle_sha256 }}
+        run: |
+          if ($env:BUNDLE_URL -notmatch '^https://') { throw "bundle_url must be HTTPS" }
+          if ($env:BUNDLE_SHA256 -notmatch '^[0-9a-fA-F]{64}$') { throw "bundle_sha256 must be 64 hex characters" }
+          $archive = Join-Path $env:RUNNER_TEMP "ds2-aot-inputs.tar.gz"
+          Invoke-WebRequest -Uri $env:BUNDLE_URL -OutFile $archive
+          $actual = (Get-FileHash -Algorithm SHA256 $archive).Hash
+          if ($actual -ne $env:BUNDLE_SHA256) { throw "AOT archive SHA-256 mismatch" }
+          @'
+          import pathlib, tarfile, sys
+          archive = pathlib.Path(sys.argv[1])
+          root = pathlib.Path.cwd().resolve()
+          with tarfile.open(archive, "r:gz") as tf:
+              members = tf.getmembers()
+              for member in members:
+                  target = (root / member.name).resolve()
+                  if root not in target.parents and target != root:
+                      raise SystemExit("Unsafe archive path: " + member.name)
+                  if member.issym() or member.islnk() or member.isdev():
+                      raise SystemExit("Links/devices are not allowed in AOT archive: " + member.name)
+              tf.extractall(root, members=members)
+          '@ | python - $archive
+          if ($LASTEXITCODE -ne 0) { throw "AOT archive extraction failed" }
+          if (-not (Test-Path "generated/modules.inc")) { throw "Archive has no generated/modules.inc" }
+          if (-not (Test-Path "generated/dispatch.c")) { throw "Archive has no generated/dispatch.c" }
+          if (-not (Test-Path "android/game/pe_tables.inc")) { throw "Archive has no android/game/pe_tables.inc" }
+          Get-Content "build-input-bundle.json"
+
+      - name: Validate source and generated build inputs
         shell: pwsh
         run: |
           $required = @(
             "android/app/AndroidManifest.xml",
+            "android/app/res",
             "android/port.json",
-            "generated",
-            "inputs/game/deadspace2.exe",
+            "android/game/build.json",
+            "generated/modules.inc",
+            "config/modules.json",
+            "ext/android-port-build/tools/build_apk.py",
+            "ext/android-port-build/tools/build_android.py",
+            "ext/android-win32-d3d9-host/host",
+            "ext/android-port-launcher/tools/launcher.py",
+            "ext/android-port-app/src",
+            "ext/x86-recomp-lifter/tools",
             "ext/android-port-native-libs/build/dxvk/build-receipt.json",
             "ext/android-port-native-libs/build/native-audio/build-receipt.json",
             "ext/android-port-native-libs/build/turnip-runtime/build-receipt.json",
@@ -65,30 +139,71 @@ jobs:
           )
           $missing = @($required | Where-Object { -not (Test-Path $_) })
           if ($missing.Count -gt 0) {
-            Write-Host "The repository snapshot does not contain the complete private/generated Android port build inputs:"
+            Write-Host "Required build inputs absent from this checkout:"
             $missing | ForEach-Object { Write-Host " - $_" }
-            throw "Cannot build a playable APK until these project inputs and generated native dependencies are supplied. No game data is downloaded or embedded by this workflow."
+            throw "The Termux AOT archive supplies only executable-derived C and PE tables. This checkout still lacks Android app/launcher source files or native dependency build outputs. Restore those project components before an APK can be built. The workflow never embeds or redistributes game data."
           }
 
-      - name: Build ARM64 APK
+      - name: Build signed ARM64 APK
         shell: pwsh
+        env:
+          DS2_VERSION: ${{ inputs.version }}
         run: |
-          python ext/android-port-build/tools/build_apk.py --version "${{ inputs.version }}"
+          if ([string]::IsNullOrWhiteSpace($env:DS2_VERSION)) {
+            python ext/android-port-build/tools/build_apk.py
+          } else {
+            python ext/android-port-build/tools/build_apk.py --version "$env:DS2_VERSION"
+          }
           if ($LASTEXITCODE -ne 0) { throw "APK build failed" }
 
-      - name: Verify APK exists
+      - name: Verify APK, signature, ABI and checksum
         shell: pwsh
         run: |
           $apk = "build/apk/ds2.apk"
+          $receipt = "build/apk/ds2.json"
           if (-not (Test-Path $apk)) { throw "Expected APK not found: $apk" }
-          Get-FileHash $apk -Algorithm SHA256 | Format-List
+          if (-not (Test-Path $receipt)) { throw "Build receipt not found: $receipt" }
 
-      - name: Upload APK and build receipt
+          $sdk = "$env:ANDROID_HOME"
+          $buildTools = Join-Path $sdk "build-tools/36.0.0"
+          & (Join-Path $buildTools "zipalign.exe") -c -P 16 -v 4 $apk
+          if ($LASTEXITCODE -ne 0) { throw "APK zip alignment verification failed" }
+
+          & (Join-Path $buildTools "apksigner.bat") verify --verbose $apk
+          if ($LASTEXITCODE -ne 0) { throw "APK signature verification failed" }
+
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $apk))
+          try {
+            $names = @($zip.Entries | ForEach-Object { $_.FullName })
+            if ($names -notcontains "lib/arm64-v8a/libds2.so") {
+              throw "APK does not contain lib/arm64-v8a/libds2.so"
+            }
+            if (-not ($names | Where-Object { $_ -match '^lib/arm64-v8a/.*\.so$' })) {
+              throw "APK contains no ARM64 native libraries"
+            }
+            $forbidden = @($names | Where-Object { $_ -match '(?i)(\.exe|\.dat|\.vp6|\.bik|\.binka|\.jks|\.p12)$|deadspace2|keystore' })
+            if ($forbidden.Count -gt 0) {
+              $forbidden | ForEach-Object { Write-Host "Forbidden APK entry: $_" }
+              throw "APK unexpectedly contains game data or signing material"
+            }
+          } finally {
+            $zip.Dispose()
+          }
+
+          $hash = (Get-FileHash -Algorithm SHA256 $apk).Hash.ToLowerInvariant()
+          "$hash  ds2.apk" | Set-Content "build/apk/SHA256SUMS.txt" -Encoding ascii
+          Write-Host "APK SHA-256: $hash"
+          Get-Content $receipt
+
+      - name: Upload APK, receipt and checksum
         uses: actions/upload-artifact@v4
         with:
-          name: DeadSpace2-Android-ARM64-${{ inputs.version }}
+          name: DeadSpace2-Android-ARM64-${{ github.run_number }}
           path: |
             build/apk/ds2.apk
             build/apk/ds2.json
+            build/apk/SHA256SUMS.txt
           if-no-files-found: error
+          compression-level: 0
           retention-days: 14
