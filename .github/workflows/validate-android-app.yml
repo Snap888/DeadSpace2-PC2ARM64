@@ -50,7 +50,7 @@ jobs:
 
       - name: Validate and patch the pinned x86 disassembler
         run: |
-          python -m py_compile tools/patch_ds2_disasm.py tools/prepare_android_app.py tools/prepare_globals.py ext/android-port-build/tools/build_android.py ext/android-port-build/tools/build_apk.py
+          python -m py_compile tools/patch_ds2_disasm.py tools/prepare_android_app.py tools/validate_aot_bundle.py tools/prepare_globals.py ext/android-port-build/tools/build_android.py ext/android-port-build/tools/build_apk.py
           mkdir -p build
           git clone --depth 1 --branch android-port-fixes https://github.com/Plastiquewind/pcrecomp.git build/pcrecomp
           python tools/patch_ds2_disasm.py build/pcrecomp/tools/disasm/disasm32.py
