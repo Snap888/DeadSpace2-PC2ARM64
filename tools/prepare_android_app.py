@@ -58,7 +58,7 @@ def integrate_game_activity(source: str) -> str:
             } else if (status != Integer.MIN_VALUE) {
                 if (launch != null) {
                     if (firstFrame) launch.exited(status);
-                    else launch.failed("Игра завершилась до первого кадра (код " + status + ")");
+                    else launch.failed(uiText("Игра завершилась до первого кадра (код ", "The game exited before its first frame (code ") + status + ")");
                 }
                 finish();
                 return;
@@ -105,7 +105,7 @@ def integrate_game_activity(source: str) -> str:
         }
 """,
         """        if (source == null) {
-            launch.failed("Не найдены шесть обязательных DAT-файлов и каталог movies/en.");
+            launch.failed(uiText("Не найдены шесть обязательных DAT-файлов и каталог movies/en.", "The six required DAT files and movies/en folder were not found."));
             android.widget.Toast.makeText(this, "请先准备 6 个 DAT 文件及 movies/en 目录", android.widget.Toast.LENGTH_LONG).show();
             finish();
             return;
@@ -202,7 +202,7 @@ def integrate_game_activity(source: str) -> str:
         boolean fixedSeed = launchFlag("fixed_seed", false);
         int configured = nativeConfigure(fps, queryWait, precacheWait, false);
         if (configured != 0) {
-            launch.failed("Native configuration failed: " + configured);
+            launch.failed(uiText("Ошибка настройки нативного движка: ", "Native configuration failed: ") + configured);
             finish();
             return;
         }
@@ -211,7 +211,7 @@ def integrate_game_activity(source: str) -> str:
         int result = nativeStart(data, renderer, fixedSeed, width, height, executionMode);
         Log.i(TAG, "nativeStart returned " + result + " status=" + nativeStatus());
         if (result != 0) {
-            launch.failed("Native game start failed: " + result);
+            launch.failed(uiText("Не удалось запустить игру: ", "Native game start failed: ") + result);
             finish();
             return;
         }
