@@ -151,6 +151,10 @@
           "libdxvk_d3d9.so",
           "libc++_shared.so",
           "libadrenotools.so",
+          "libhook_impl.so",
+          "libmain_hook.so",
+          "libfile_redirect_hook.so",
+          "libgsl_alloc_hook.so",
           "libport_turnip.so"
         ]
       }
