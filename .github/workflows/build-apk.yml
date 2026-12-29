@@ -12,6 +12,14 @@ on:
         required: false
         default: ""
         type: string
+      bundle_url:
+        description: HTTPS URL of ds2-aot-inputs.tar.gz uploaded from Termux
+        required: true
+        type: string
+      bundle_sha256:
+        description: SHA-256 of the Termux archive
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -72,6 +80,132 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed" }
           python -m pip install pefile capstone pyelftools
           if ($LASTEXITCODE -ne 0) { throw "Python dependency installation failed" }
+
+      - name: Restore generated AOT inputs from Termux archive
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        env:
+          BUNDLE_URL: \${{ inputs.bundle_url }}
+          BUNDLE_SHA256: \${{ inputs.bundle_sha256 }}
+        run: |
+          if ($env:BUNDLE_URL -notmatch '^https://') { throw "bundle_url must be HTTPS" }
+          if ($env:BUNDLE_SHA256 -notmatch '^[0-9a-fA-F]{64}        shell: pwsh
+        run: |
+          $required = @(
+            "android/app/AndroidManifest.xml",
+            "android/app/res",
+            "android/port.json",
+            "android/game/build.json",
+            "generated/modules.inc",
+            "config/modules.json",
+            "generated/dispatch.c",
+            "generated/deadspace2/report.json",
+            "android/game/pe_tables.inc",
+            "ext/android-port-build/tools/build_apk.py",
+            "ext/android-port-build/tools/build_android.py",
+            "ext/android-win32-d3d9-host/host",
+            "ext/android-port-launcher/tools/launcher.py",
+            "ext/android-port-app/src",
+            "ext/x86-recomp-lifter/tools",
+            "ext/android-port-native-libs/build/dxvk/build-receipt.json",
+            "ext/android-port-native-libs/build/native-audio/build-receipt.json",
+            "ext/android-port-native-libs/build/turnip-runtime/build-receipt.json",
+            "ext/android-port-native-libs/build/vkd3d/receipt.json"
+          )
+          $missing = @($required | Where-Object { -not (Test-Path $_) })
+          if ($missing.Count -gt 0) {
+            Write-Host "Required build inputs absent from this checkout:"
+            $missing | ForEach-Object { Write-Host " - $_" }
+            throw "Cannot produce a playable APK from the public source snapshot alone. Supply the project's generated source tree, private PC executable input and prebuilt native dependency bundle through the project's approved build-input process. The workflow does not download, embed or redistribute game data."
+          }
+
+      - name: Build signed ARM64 APK
+        shell: pwsh
+        env:
+          DS2_VERSION: ${{ inputs.version }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:DS2_VERSION)) {
+            python ext/android-port-build/tools/build_apk.py
+          } else {
+            python ext/android-port-build/tools/build_apk.py --version "$env:DS2_VERSION"
+          }
+          if ($LASTEXITCODE -ne 0) { throw "APK build failed" }
+
+      - name: Verify APK, signature, ABI and checksum
+        shell: pwsh
+        run: |
+          $apk = "build/apk/ds2.apk"
+          $receipt = "build/apk/ds2.json"
+          if (-not (Test-Path $apk)) { throw "Expected APK not found: $apk" }
+          if (-not (Test-Path $receipt)) { throw "Build receipt not found: $receipt" }
+
+          $sdk = "$env:ANDROID_HOME"
+          $buildTools = Join-Path $sdk "build-tools/36.0.0"
+          & (Join-Path $buildTools "zipalign.exe") -c -P 16 -v 4 $apk
+          if ($LASTEXITCODE -ne 0) { throw "APK zip alignment verification failed" }
+
+          & (Join-Path $buildTools "apksigner.bat") verify --verbose $apk
+          if ($LASTEXITCODE -ne 0) { throw "APK signature verification failed" }
+
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $apk))
+          try {
+            $names = @($zip.Entries | ForEach-Object { $_.FullName })
+            if ($names -notcontains "lib/arm64-v8a/libds2.so") {
+              throw "APK does not contain lib/arm64-v8a/libds2.so"
+            }
+            if (-not ($names | Where-Object { $_ -match '^lib/arm64-v8a/.*\.so$' })) {
+              throw "APK contains no ARM64 native libraries"
+            }
+            $forbidden = @($names | Where-Object { $_ -match '(?i)(\.exe|\.dat|\.vp6|\.bik|\.binka|\.jks|\.p12)$|deadspace2|keystore' })
+            if ($forbidden.Count -gt 0) {
+              $forbidden | ForEach-Object { Write-Host "Forbidden APK entry: $_" }
+              throw "APK unexpectedly contains game data or signing material"
+            }
+          } finally {
+            $zip.Dispose()
+          }
+
+          $hash = (Get-FileHash -Algorithm SHA256 $apk).Hash.ToLowerInvariant()
+          "$hash  ds2.apk" | Set-Content "build/apk/SHA256SUMS.txt" -Encoding ascii
+          Write-Host "APK SHA-256: $hash"
+          Get-Content $receipt
+
+      - name: Upload APK, receipt and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: DeadSpace2-Android-ARM64-${{ github.run_number }}
+          path: |
+            build/apk/ds2.apk
+            build/apk/ds2.json
+            build/apk/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+) { throw "bundle_sha256 must be 64 hex characters" }
+          $archive = Join-Path $env:RUNNER_TEMP "ds2-aot-inputs.tar.gz"
+          Invoke-WebRequest -Uri $env:BUNDLE_URL -OutFile $archive
+          $actual = (Get-FileHash -Algorithm SHA256 $archive).Hash
+          if ($actual -ne $env:BUNDLE_SHA256) { throw "AOT archive SHA-256 mismatch" }
+          @'
+          import pathlib, tarfile, sys
+          archive = pathlib.Path(sys.argv[1])
+          root = pathlib.Path.cwd().resolve()
+          with tarfile.open(archive, "r:gz") as tf:
+              members = tf.getmembers()
+              for member in members:
+                  target = (root / member.name).resolve()
+                  if root not in target.parents and target != root:
+                      raise SystemExit("Unsafe archive path: " + member.name)
+                  if member.issym() or member.islnk() or member.isdev():
+                      raise SystemExit("Links/devices are not allowed in AOT archive: " + member.name)
+              tf.extractall(root, members=members)
+          '@ | python - $archive
+          if ($LASTEXITCODE -ne 0) { throw "AOT archive extraction failed" }
+          if (-not (Test-Path "generated/modules.inc")) { throw "Archive has no generated/modules.inc" }
+          if (-not (Test-Path "generated/dispatch.c")) { throw "Archive has no generated/dispatch.c" }
+          if (-not (Test-Path "android/game/pe_tables.inc")) { throw "Archive has no android/game/pe_tables.inc" }
+          Get-Content "build-input-bundle.json"
 
       - name: Validate source and generated build inputs
         shell: pwsh
