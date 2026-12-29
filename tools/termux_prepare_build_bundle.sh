@@ -49,6 +49,15 @@ EXE="$(find "$GAME_DIR" -type f -iname 'deadspace2.exe' -print -quit)"
 
 pkg update -y
 pkg install -y git python clang make binutils coreutils findutils tar gzip
+
+# Termux protects its system Python from pip writes. Keep all Python
+# dependencies isolated in a dedicated virtual environment.
+VENV="${HOME}/.cache/ds2-termux-build-venv"
+mkdir -p "$(dirname "$VENV")"
+if [[ ! -x "$VENV/bin/python" ]]; then
+  python -m venv "$VENV"
+fi
+source "$VENV/bin/activate"
 python -m pip install --upgrade pip
 python -m pip install pefile capstone pyelftools
 
