@@ -98,8 +98,43 @@ def build_mesa(ndk, ninja):
     return driver
 
 
+def ensure_adrenotools(pins):
+    """Restore the exact pinned libadrenotools checkout, including its pinned linker submodule.
+
+    The game repository may contain the native-libs working tree without nested Git submodules.
+    In that case reference/adrenotools is absent even though its file hashes are pinned.
+    """
+    destination = ROOT / "reference/adrenotools"
+    revision = pins["adrenotools_revision"]
+    if not (destination / "CMakeLists.txt").is_file():
+        if destination.exists():
+            shutil.rmtree(destination)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "init", "-q", str(destination)], check=True)
+        subprocess.run(["git", "-C", str(destination), "remote", "add", "origin",
+                        "https://github.com/bylaws/libadrenotools.git"], check=True)
+        subprocess.run(["git", "-C", str(destination), "fetch", "-q", "--depth", "1",
+                        "origin", revision], check=True)
+        subprocess.run(["git", "-C", str(destination), "checkout", "-q", "--detach", "FETCH_HEAD"],
+                       check=True)
+    actual = subprocess.run(["git", "-C", str(destination), "rev-parse", "HEAD"],
+                            capture_output=True, text=True, check=True).stdout.strip()
+    if actual != revision:
+        raise SystemExit(f"libadrenotools checkout mismatch: {actual}, expected {revision}")
+    subprocess.run(["git", "-C", str(destination), "submodule", "sync", "--recursive"], check=True)
+    subprocess.run(["git", "-C", str(destination), "submodule", "update", "-q", "--init",
+                    "--force", "--depth", "1", "--recursive"], check=True)
+    linker = destination / "lib/linkernsbypass"
+    linker_head = subprocess.run(["git", "-C", str(linker), "rev-parse", "HEAD"],
+                                  capture_output=True, text=True, check=True).stdout.strip()
+    if linker_head != pins["linkernsbypass_revision"]:
+        raise SystemExit("liblinkernsbypass checkout mismatch: "
+                         f"{linker_head}, expected {pins['linkernsbypass_revision']}")
+
+
 def main():
     pins = json.loads((ROOT / "dependencies-turnip.json").read_text())
+    ensure_adrenotools(pins)
     for name, expected in pins["source_files"].items():
         path = ROOT / name
         # .gitmodules is repository metadata, not a compiler input. Some source snapshots omit this
