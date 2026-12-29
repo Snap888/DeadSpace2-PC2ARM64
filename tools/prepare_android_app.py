@@ -132,6 +132,18 @@ def integrate_game_activity(source: str) -> str:
     )
     source = replace_once(
         source,
+        "            packs = ContentPacks.inspect(source, extra);\n",
+        "            packs = ContentPacks.inspect(source, extra, \"ru\".equals(launch.language()));\n",
+        "localized game data validation",
+    )
+    source = replace_once(
+        source,
+        '        Log.i(TAG, "content " + packs.describe() + " overlay=" + extra);\n',
+        '        Log.i(TAG, "content " + packs.describe("ru".equals(launch.language())) + " overlay=" + extra);\n',
+        "localized content description",
+    )
+    source = replace_once(
+        source,
         "        nativeContent(extra != null, packs.severed, packs.anisotropy, packs.skipIntro, packs.fixInputHistory);\n",
         "        nativeContent(extra != null, packs.severed, packs.anisotropy, packs.skipIntro || launch.skipIntro(), packs.fixInputHistory);\n",
         "launcher intro option",
