@@ -1,0 +1,274 @@
+{
+  "schema": 1,
+  "app": {
+    "label": {
+      "ru": "Dead Space 2",
+      "en": "Dead Space 2"
+    },
+    "iconLabel": "DS2",
+    "title": {
+      "ru": "Dead Space 2",
+      "en": "Dead Space 2"
+    },
+    "subtitle": {
+      "ru": "Android ARM64 · порт ПК-версии",
+      "en": "Android ARM64 · PC version port"
+    },
+    "logTag": "DS2Port",
+    "storage": "Dead Space 2",
+    "github": "",
+    "updates": false,
+    "languages": [
+      "ru",
+      "en"
+    ],
+    "allFilesAccess": false,
+    "autoLaunch": true,
+    "processes": {
+      "launcher": ":launcher",
+      "probe": ":probe"
+    },
+    "mountSidecarLimitMB": 256
+  },
+  "theme": {
+    "background": [
+      "#251016",
+      "#10090D",
+      "#030304"
+    ],
+    "card": "#E51A1118",
+    "cardStroke": "#70E85A62",
+    "cell": "#332026",
+    "accent": "#E85A62",
+    "accentDark": "#9D2936",
+    "primaryFill": "#42141B",
+    "playGlow": "#F26A72",
+    "playParticles": "#FFD2D4",
+    "text": "#FFFFFF",
+    "muted": "#B7A5AA",
+    "error": "#FF756E",
+    "good": "#7FD5A2"
+  },
+  "distributions": [
+    {
+      "id": "base",
+      "title": {
+        "ru": "Dead Space 2",
+        "en": "Dead Space 2"
+      },
+      "version": "0.2.30-dev",
+      "activity": "io.github.ds2port.GameActivity",
+      "renderers": [
+        "gles",
+        "dxvk",
+        "turnip"
+      ],
+      "intro": {
+        "default": true
+      },
+      "parts": [
+        {
+          "id": "game",
+          "title": {
+            "ru": "Файлы игры",
+            "en": "Game files"
+          },
+          "folder": "{files}/DS2",
+          "fixed": true,
+          "marker": "DS2DAT0.DAT",
+          "required": [
+            "DS2DAT0.DAT",
+            "DS2DAT1.DAT",
+            "DS2DAT6.DAT",
+            "DS2DAT7.DAT",
+            "DS2DAT8.DAT",
+            "DS2DAT9.DAT",
+            "movies/en/"
+          ],
+          "needed": [
+            "DS2DAT0.DAT",
+            "DS2DAT1.DAT",
+            "DS2DAT6.DAT",
+            "DS2DAT7.DAT",
+            "DS2DAT8.DAT",
+            "DS2DAT9.DAT",
+            "movies/en/"
+          ],
+          "mount": false
+        }
+      ]
+    }
+  ],
+  "renderers": {
+    "default": "gles",
+    "modes": [
+      {
+        "id": "gles",
+        "kind": "gles",
+        "title": {
+          "ru": "OpenGL ES",
+          "en": "OpenGL ES"
+        },
+        "description": {
+          "ru": "Совместимый режим Direct3D 9 через OpenGL ES.",
+          "en": "Compatible Direct3D 9 renderer through OpenGL ES."
+        }
+      },
+      {
+        "id": "dxvk",
+        "kind": "vulkan",
+        "title": {
+          "ru": "DXVK · Vulkan",
+          "en": "DXVK · Vulkan"
+        },
+        "description": {
+          "ru": "Direct3D 9 через Vulkan; требуется поддержка Vulkan 1.3.",
+          "en": "Direct3D 9 through Vulkan; Vulkan 1.3 support required."
+        },
+        "vulkan": "1.3",
+        "minSdk": 30,
+        "libraries": [
+          "libdxvk_d3d9.so",
+          "libc++_shared.so"
+        ]
+      },
+      {
+        "id": "turnip",
+        "kind": "turnip",
+        "title": {
+          "ru": "DXVK · Turnip",
+          "en": "DXVK · Turnip"
+        },
+        "description": {
+          "ru": "Turnip для совместимых GPU Adreno 6xx–7xx.",
+          "en": "Turnip for compatible Adreno 6xx–7xx GPUs."
+        },
+        "vulkan": "1.3",
+        "minSdk": 30,
+        "adreno": [
+          600,
+          799
+        ],
+        "driver": "libport_turnip.so",
+        "libraries": [
+          "libdxvk_d3d9.so",
+          "libc++_shared.so",
+          "libadrenotools.so",
+          "libport_turnip.so"
+        ]
+      }
+    ]
+  },
+  "options": [
+    {
+      "key": "fps_limit",
+      "type": "choice",
+      "default": "60",
+      "page": "display",
+      "title": {
+        "ru": "Ограничение FPS",
+        "en": "FPS limit"
+      },
+      "choices": [
+        {
+          "value": "30",
+          "title": "30"
+        },
+        {
+          "value": "45",
+          "title": "45"
+        },
+        {
+          "value": "60",
+          "title": "60"
+        },
+        {
+          "value": "90",
+          "title": "90"
+        },
+        {
+          "value": "120",
+          "title": "120"
+        }
+      ]
+    },
+    {
+      "key": "execution_mode",
+      "type": "choice",
+      "default": "1",
+      "page": "diagnostics",
+      "title": {
+        "ru": "Режим выполнения x86",
+        "en": "x86 execution mode"
+      },
+      "hint": {
+        "ru": "Точный режим сохраняет точную последовательность исполнения.",
+        "en": "Exact mode preserves the exact guest execution sequence."
+      },
+      "choices": [
+        {
+          "value": "1",
+          "title": {
+            "ru": "Точный",
+            "en": "Exact"
+          }
+        },
+        {
+          "value": "0",
+          "title": {
+            "ru": "Оптимизированный",
+            "en": "Optimized"
+          }
+        }
+      ]
+    },
+    {
+      "key": "fixed_seed",
+      "type": "bool",
+      "default": "0",
+      "page": "game",
+      "title": {
+        "ru": "Фиксированный seed",
+        "en": "Fixed seed"
+      }
+    },
+    {
+      "key": "query_wait_us",
+      "type": "range",
+      "default": "0",
+      "min": 0,
+      "max": 250,
+      "step": 10,
+      "unit": "µs",
+      "page": "diagnostics",
+      "title": {
+        "ru": "Ожидание DXVK query",
+        "en": "DXVK query wait"
+      }
+    },
+    {
+      "key": "precache_wait_us",
+      "type": "range",
+      "default": "0",
+      "min": 0,
+      "max": 250,
+      "step": 10,
+      "unit": "µs",
+      "page": "diagnostics",
+      "title": {
+        "ru": "Ожидание предварительного кеша",
+        "en": "Precache wait"
+      }
+    }
+  ],
+  "hints": {
+    "gameFiles": {
+      "ru": "Выберите папку установленной Dead Space 2 или ZIP-архив. Нужны шесть файлов DS2DAT0/1/6/7/8/9.DAT и каталог movies/en с VP6-видео. Игра не включена в APK.",
+      "en": "Choose the installed Dead Space 2 folder or a ZIP archive. The six DS2DAT0/1/6/7/8/9.DAT files and movies/en VP6 folder are required. The game is not included in the APK."
+    },
+    "options": {
+      "ru": "Изменения параметров применяются при следующем запуске игры.",
+      "en": "Option changes apply on the next game start."
+    }
+  }
+}
