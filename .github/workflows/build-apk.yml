@@ -111,7 +111,7 @@ jobs:
           if ($env:BUNDLE_URL -notmatch '^https://') { throw "bundle_url must be HTTPS" }
           # Accept both a bare digest and common sha256:<digest> notation.
           $expected = $env:BUNDLE_SHA256.Trim()
-          $expected = $expected -replace '^(?i)sha256:', ''
+          $expected = $expected -replace '(?i)^sha256:', ''
           $expected = $expected -replace '\s+', ''
           if ($expected -notmatch '^[0-9a-fA-F]{64}          @'
           import pathlib, tarfile, sys
