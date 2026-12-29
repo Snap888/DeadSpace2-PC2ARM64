@@ -41,7 +41,7 @@ def patch(source: str) -> str:
                           "compact owner map import")
     source = replace_once(
         source,
-        "                                covered: set, queued: set,\\n",
+        "                                covered: set, queued: set,\n",
         "                                covered: array, queued: set,\\n",
         "compact owner-map type annotation",
     )
