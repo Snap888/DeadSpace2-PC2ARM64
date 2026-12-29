@@ -70,8 +70,8 @@ def main():
             parser.error(f"--opt-module {item}: expected ID=0..3")
         module_opt[ident] = level
     ndk = port.android_ndk()
-    bin_dir = ndk / "toolchains/llvm/prebuilt/windows-x86_64/bin"
-    clang = bin_dir / "clang.exe"
+    bin_dir = port.llvm_bin()
+    clang = bin_dir / port.executable("clang")
     if not clang.is_file():
         parser.error(f"NDK compiler not found: {clang}")
     for needed in (NATIVE / "build/dxvk/libport_dxvk.a", NATIVE / "build/vkd3d/libvkd3d_shader.a"):
@@ -176,7 +176,7 @@ def main():
 
     response = obj_root / "link.rsp"
     response.write_text("\n".join('"' + p.as_posix() + '"' for p in sorted(objects)))
-    libcxx = ndk / "toolchains/llvm/prebuilt/windows-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
+    libcxx = ndk / "toolchains/llvm/prebuilt" / (port.host_tag() + "-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so")
     subprocess.run([str(clang), TARGET, "-shared", "-Wl,-z,defs", "-Wl,-z,max-page-size=16384", "@" + str(response),
                     "-o", str(out), "-lm", "-ldl", "-llog", "-landroid", "-laaudio", "-lEGL", "-lGLESv3",
                     str(NATIVE / "build/dxvk/libport_dxvk.a"), str(NATIVE / "build/vkd3d/libvkd3d_shader.a"),
