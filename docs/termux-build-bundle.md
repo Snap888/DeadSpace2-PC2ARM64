@@ -14,6 +14,7 @@ git clone --recurse-submodules https://github.com/Snap888/DeadSpace2-PC2ARM64.gi
 cd DeadSpace2-PC2ARM64
 bash tools/termux_prepare_build_bundle.sh \
   --game-dir "/storage/emulated/0/Download/Dead Space 2" \
+  --work-dir "$PWD" \
   --output "$HOME/ds2-aot-inputs.tar.gz"
 ```
 
@@ -22,6 +23,7 @@ bash tools/termux_prepare_build_bundle.sh \
 ```bash
 bash tools/termux_prepare_build_bundle.sh \
   --game-dir "/storage/emulated/0/Download/Dead Space 2" \
+  --work-dir "$PWD" \
   --output "$HOME/ds2-aot-inputs.tar.gz" \
   --upload
 ```
