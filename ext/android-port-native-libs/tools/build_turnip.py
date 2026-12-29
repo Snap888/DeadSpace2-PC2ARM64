@@ -140,7 +140,7 @@ def main():
     sources.update({name: native / "src/hook" / name for name in LIBRARIES[1:-1]})
     for name, source in sources.items():
         data = source.read_bytes()
-        if data[:5] != b"\\x7fELF\\x02" or struct.unpack_from("<HH", data, 16) != (3, 183):
+        if data[:5] != b"\x7fELF\x02" or struct.unpack_from("<HH", data, 16) != (3, 183):
             raise ValueError("Custom GPU library is not an AArch64 ELF DSO: " + name)
         for index in range(struct.unpack_from("<H", data, 56)[0]):
             offset = struct.unpack_from("<Q", data, 32)[0] + index * struct.unpack_from("<H", data, 54)[0]
