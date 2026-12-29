@@ -39,7 +39,7 @@ def main() -> int:
         "format": 2,
         "project": "Snap888/DeadSpace2-PC2ARM64",
         "game_executable_sha256": module.get("sha256"),
-        "disassembler_patch": "ds2-low-memory-v1",
+        "disassembler_patch": "ds2-low-memory-v2-bounded-capstone",
         "capstone_version": "5.0.7",
         "game_executable_included": False,
         "game_assets_included": False,
