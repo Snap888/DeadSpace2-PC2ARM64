@@ -39,6 +39,12 @@ def patch(source: str) -> str:
     source = replace_once(source, "import re\n",
                           "import re\nfrom array import array\n",
                           "compact owner map import")
+    source = replace_once(
+        source,
+        "                                covered: set, queued: set,\\n",
+        "                                covered: array, queued: set,\\n",
+        "compact owner-map type annotation",
+    )
     source = replace_once(source,
                           "                if va in covered:\n",
                           "                if covered[va - code_start]:\n",
@@ -71,6 +77,12 @@ def patch(source: str) -> str:
                         owner[index] = addr
 """,
         "compact owner assignment",
+    )
+    source = replace_once(
+        source,
+        "# (`tgt in functions`, `owner[tgt] == func.address`) never go from",
+        "# (`tgt in functions`, `owner[tgt - code_start] == func.address`) never go from",
+        "compact owner-map comment",
     )
     source = replace_count(source,
                            "                          if tgt in covered:\n",
