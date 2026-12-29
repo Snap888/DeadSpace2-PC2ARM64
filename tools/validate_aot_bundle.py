@@ -70,6 +70,30 @@ def main() -> int:
         if bundle.get(field) != actual:
             fail(f"{field} does not match {path.relative_to(ROOT)}")
 
+    # The vkd3d source subset is deliberately absent from Git (reference/
+    # is globally ignored). CI receives it in the same verified archive as the
+    # AOT inputs; check all pinned files before spending time compiling Turnip.
+    native = ROOT / "ext/android-port-native-libs"
+    vkd3d_manifest_path = native / "dependencies-vkd3d.json"
+    if not vkd3d_manifest_path.is_file():
+        fail("offline bundle is missing ext/android-port-native-libs/reference/vkd3d and its pin manifest")
+    vkd3d_manifest = json.loads(vkd3d_manifest_path.read_text(encoding="utf-8"))
+    vkd3d_tree = native / "reference/vkd3d"
+    if not vkd3d_tree.is_dir():
+        fail("offline bundle is missing ext/android-port-native-libs/reference/vkd3d")
+    actual_vkd3d = {}
+    for path in sorted(p for p in vkd3d_tree.rglob("*") if p.is_file()):
+        data = path.read_bytes().replace(b"\\r\\n", b"\\n").replace(b"\\r", b"\\n")
+        actual_vkd3d[path.relative_to(native).as_posix()] = hashlib.sha256(data).hexdigest()
+    if actual_vkd3d != vkd3d_manifest.get("files", {}):
+        expected_vkd3d = vkd3d_manifest.get("files", {})
+        missing = sorted(set(expected_vkd3d) - set(actual_vkd3d))
+        extra = sorted(set(actual_vkd3d) - set(expected_vkd3d))
+        changed = sorted(k for k in set(actual_vkd3d) & set(expected_vkd3d)
+                         if actual_vkd3d[k] != expected_vkd3d[k])
+        fail(f"vkd3d reference source pins differ: missing={missing[:5]}, extra={extra[:5]}, changed={changed[:5]}")
+    print(f"  vkd3d reference: {len(actual_vkd3d)} pinned files verified")
+
     report_data = json.loads(report.read_text(encoding="utf-8"))
     if report_data.get("image_sha256") != module.get("sha256"):
         fail("report image_sha256 does not match config/modules.json")
