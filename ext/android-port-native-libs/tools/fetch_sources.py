@@ -62,18 +62,17 @@ def resolve_symlinks(tree):
 
 def fetch_git(name, pin):
     tree = SRC / name
-    if head(tree) == pin["commit"]:
-        return
-    if tree.exists():
-        remove_tree(tree)
-    tree.mkdir(parents=True)
-    git("init", "-q", cwd=tree)
-    print(f"fetching {name} {pin['commit'][:12]}", flush=True)
-    git("fetch", "-q", "--depth", "1", pin["url"], pin["commit"], cwd=tree)
-    git("checkout", "-q", "FETCH_HEAD", cwd=tree)
+    already_pinned = head(tree) == pin["commit"]
+    if not already_pinned:
+        if tree.exists():
+            remove_tree(tree)
+        tree.mkdir(parents=True)
+        git("init", "-q", cwd=tree)
+        print(f"fetching {name} {pin['commit'][:12]}", flush=True)
+        git("fetch", "-q", "--depth", "1", pin["url"], pin["commit"], cwd=tree)
+        git("checkout", "-q", "FETCH_HEAD", cwd=tree)
     if pin.get("submodules"):
-        # DXVK has header-only gitlinks used by the Android ABI bridge.
-        # Recursively initialise and verify them before starting expensive builds.
+        # Also repair incomplete submodules when the parent source commit is already cached.
         git("submodule", "sync", "--recursive", cwd=tree)
         git("submodule", "update", "-q", "--init", "--force", "--depth", "1", "--recursive", cwd=tree)
         if name == "dxvk":
@@ -86,7 +85,6 @@ def fetch_git(name, pin):
     if head(tree) != pin["commit"]:
         raise SystemExit(f"{name}: checked out {head(tree)}, expected {pin['commit']}")
     resolve_symlinks(tree)
-
 
 def download(url, sha256):
     print(f"downloading {url}", flush=True)
