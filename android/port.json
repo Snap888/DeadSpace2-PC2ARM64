@@ -1,10 +1,7 @@
 {
   "schema": 1,
   "app": {
-    "label": {
-      "ru": "Dead Space 2",
-      "en": "Dead Space 2"
-    },
+    "label": "Dead Space 2",
     "iconLabel": "DS2",
     "title": {
       "ru": "Dead Space 2",
@@ -225,7 +222,7 @@
     {
       "key": "fixed_seed",
       "type": "bool",
-      "default": "0",
+      "default": false,
       "page": "game",
       "title": {
         "ru": "Фиксированный seed",
@@ -235,7 +232,7 @@
     {
       "key": "query_wait_us",
       "type": "range",
-      "default": "0",
+      "default": 0,
       "min": 0,
       "max": 250,
       "step": 10,
@@ -249,7 +246,7 @@
     {
       "key": "precache_wait_us",
       "type": "range",
-      "default": "0",
+      "default": 0,
       "min": 0,
       "max": 250,
       "step": 10,
