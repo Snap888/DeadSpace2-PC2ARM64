@@ -46,7 +46,7 @@ jobs:
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
           test -x "$SDKMANAGER"
           "$SDKMANAGER" --licenses < <(yes)
-          "$SDKMANAGER" "platforms;android-37" "build-tools;36.0.0"
+          "$SDKMANAGER" "platforms;android-37.0" "build-tools;36.0.0"
 
       - name: Validate and patch the pinned x86 disassembler
         run: |
@@ -73,5 +73,5 @@ jobs:
           mapfile -t SOURCES < <(find android/app/src build/launcher-validation/src -type f -name '*.java' | sort)
           test "${#SOURCES[@]}" -gt 0
           javac --release 8 -encoding UTF-8 \
-            -cp "$ANDROID_HOME/platforms/android-37/android.jar" \
+            -cp "$ANDROID_HOME/platforms/android-37.0/android.jar" \
             -d build/java-classes "${SOURCES[@]}"
