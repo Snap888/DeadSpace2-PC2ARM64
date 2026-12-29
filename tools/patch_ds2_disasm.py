@@ -39,7 +39,7 @@ def patch(source: str) -> str:
     # Upgrade installations that already received v1 without reapplying its
     # memory-map and streaming transformations.
     if "DS2 low-memory patch v1" in source:
-        source = source.removeprefix("# DS2 low-memory patch v1\\n")
+        source = source.removeprefix("# DS2 low-memory patch v1\n")
         source = replace_once(
             source,
             """            try:
@@ -66,7 +66,7 @@ def patch(source: str) -> str:
 """,
             "bounded Capstone dispatch-target decoding",
         )
-        return "# DS2 low-memory patch v2\\n" + source
+        return "# DS2 low-memory patch v2\n" + source
 
     source = replace_once(
         source,
@@ -254,7 +254,7 @@ def patch(source: str) -> str:
         print(f"[*] Wrote {args.output} ({os.path.getsize(args.output):,} bytes)")
 '''
     source = source[:start] + new_block + source[end:]
-    return "# DS2 low-memory patch v1\n" + source
+    return "# DS2 low-memory patch v2\n" + source
 
 
 def main() -> int:
