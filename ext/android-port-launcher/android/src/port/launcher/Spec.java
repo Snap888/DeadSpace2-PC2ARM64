@@ -136,6 +136,8 @@ final class Spec {
         autoLaunch = app.optBoolean("autoLaunch", false);
         strings(app.optJSONArray("languages"), languages);
         if (languages.isEmpty()) languages.add("en");
+        // Always expose Russian in this port, including when an older port.json lists English only.
+        if (!languages.contains("ru")) languages.add("ru");
         JSONArray texts = app.optJSONArray("licenses");
         if (texts != null) for (int i = 0; i < texts.length(); ++i) {
             JSONObject entry = texts.optJSONObject(i);
