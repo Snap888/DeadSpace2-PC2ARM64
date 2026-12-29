@@ -83,7 +83,7 @@ def main() -> int:
         fail("offline bundle is missing ext/android-port-native-libs/reference/vkd3d")
     actual_vkd3d = {}
     for path in sorted(p for p in vkd3d_tree.rglob("*") if p.is_file()):
-        data = path.read_bytes().replace(b"\\r\\n", b"\\n").replace(b"\\r", b"\\n")
+        data = path.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
         actual_vkd3d[path.relative_to(native).as_posix()] = hashlib.sha256(data).hexdigest()
     if actual_vkd3d != vkd3d_manifest.get("files", {}):
         expected_vkd3d = vkd3d_manifest.get("files", {})
