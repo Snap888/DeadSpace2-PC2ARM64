@@ -130,8 +130,8 @@ def patch(source: str) -> str:
     )
     source = replace_once(
         source,
-        '    print(f"[*] Functions: {len(funcs)}  (thunks={thunks}, leaves={leaves})")\\n',
-        '    print(f"[*] Functions: {len(func_addrs)}  (thunks={thunks}, leaves={leaves})")\\n',
+        '    print(f"[*] Functions: {len(funcs)}  (thunks={thunks}, leaves={leaves})")\n',
+        '    print(f"[*] Functions: {len(func_addrs)}  (thunks={thunks}, leaves={leaves})")\n',
         "function count summary",
     )
     source = replace_once(
