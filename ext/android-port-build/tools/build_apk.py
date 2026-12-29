@@ -33,7 +33,7 @@ def run(*args):
 
 def signer_certificate(java, signer, apk):
     """The SHA-256 of the certificate the APK is signed with, as apksigner reports it."""
-    result = subprocess.run([str(java / "java.exe"), "-jar", str(signer), "verify", "--print-certs", str(apk)],
+    result = subprocess.run([str(java / port.executable("java")), "-jar", str(signer), "verify", "--print-certs", str(apk)],
                             cwd=ROOT, check=True, capture_output=True, text=True)
     digests = re.findall(r"^Signer #1 certificate SHA-256 digest: ([0-9a-f]{64})$", result.stdout, re.MULTILINE)
     if len(digests) != 1:
@@ -158,7 +158,7 @@ def main():
                         help="A 64-bit game: package build/android/lib<library>.so made by tools/build_android64.py with "
                              "the DXVK bridge library, libc++ and, when built, the Turnip driver")
     args = parser.parse_args()
-    strip = port.llvm_bin() / "llvm-strip.exe"
+    strip = port.llvm_bin() / port.executable("llvm-strip")
     tools = port.build_tools()
     android = port.android_jar()
     java = port.java_bin()
@@ -247,7 +247,7 @@ def main():
         keystore = ROOT / "build/android/debug.keystore"
         if not keystore.exists():
             keystore.parent.mkdir(parents=True, exist_ok=True)
-            run(java / "keytool.exe", "-genkeypair", "-keystore", keystore, "-storepass", "android", "-keypass", "android",
+            run(java / port.executable("keytool"), "-genkeypair", "-keystore", keystore, "-storepass", "android", "-keypass", "android",
                 "-alias", "androiddebugkey", "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000",
                 "-dname", "CN=Android Debug,O=Android,C=US")
         signer = tools / "lib/apksigner.jar"
@@ -306,13 +306,13 @@ def main():
         hooks = game_hooks()
         if hooks is not None and hasattr(hooks, "resources"):
             hooks.resources(res)
-        run(tools / "aapt2.exe", "compile", "--dir", res, "-o", resources)
+        run(tools / port.executable("aapt2"), "compile", "--dir", res, "-o", resources)
         run(tools / "aapt2.exe", "link", "-I", android, "--manifest", prepared["manifest"],
             "-A", assets, resources, "-o", stage / "base.apk")
         # The game's Java, the shared app classes (android-port-app, when the game holds it) and the launcher.
         sources = sorted((ROOT / "android/app/src").rglob("*.java")) + sorted((port.APP / "src").rglob("*.java"))
         sources += [Path(p) for p in prepared["sources"]]
-        run(java / "javac.exe", "--release", "8", "-encoding", "UTF-8", "-cp", android, "-d", classes, *sources)
+        run(java / port.executable("javac"), "--release", "8", "-encoding", "UTF-8", "-cp", android, "-d", classes, *sources)
         run(java / "java.exe", "-cp", tools / "lib/d8.jar", "com.android.tools.r8.D8",
             "--lib", android, "--min-api", "30", "--output", dex, *sorted(classes.rglob("*.class")))
         unsigned = stage / "unsigned.apk"
@@ -325,7 +325,7 @@ def main():
             if probe is not None:
                 apk.write(probe, "lib/arm64-v8a/" + probe.name)
             probe_sha = hashlib.sha256(probe.read_bytes()).hexdigest() if probe is not None else None
-        run(tools / "zipalign.exe", "-f", "-P", "16", "4", unsigned, stage / "aligned.apk")
+        run(tools / port.executable("zipalign"), "-f", "-P", "16", "4", unsigned, stage / "aligned.apk")
         run(java / "java.exe", "-jar", signer, "sign", *sign, "--out", out, stage / "aligned.apk")
         run(java / "java.exe", "-jar", signer, "verify", "--verbose", out)
         # The receipt names the certificate the APK really carries, whatever signed it: releases must all
