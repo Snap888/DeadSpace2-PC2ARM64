@@ -46,8 +46,8 @@ def sha(path):
     # so checkout configuration cannot invalidate otherwise identical sources.
     # This is intentionally limited to CRLF -> LF; all other byte changes remain
     # detectable by the pinned SHA-256 manifest.
-    if b"\\r\\n" in data:
-        data = data.replace(b"\\r\\n", b"\\n")
+    if b"\r\n" in data:
+        data = data.replace(b"\r\n", b"\n")
     return hashlib.sha256(data).hexdigest()
 
 
