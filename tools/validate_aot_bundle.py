@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Verify a Termux AOT bundle before spending time building Android native dependencies."""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+import re
+import sys
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def fail(message: str) -> None:
+    raise SystemExit(f"AOT bundle validation failed: {message}")
+
+
+def main() -> int:
+    config_path = ROOT / "config/modules.json"
+    bundle_path = ROOT / "build-input-bundle.json"
+    if not config_path.is_file() or not bundle_path.is_file():
+        fail("config/modules.json or build-input-bundle.json is missing")
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
+    modules = config.get("modules", [])
+    if len(modules) != 1 or modules[0].get("name") != "deadspace2":
+        fail("this offline bundle validator expects the single deadspace2 module")
+    module = modules[0]
+    expected = {
+        "format": 2,
+        "project": "Snap888/DeadSpace2-PC2ARM64",
+        "game_executable_sha256": module.get("sha256"),
+        "disassembler_patch": "ds2-low-memory-v1",
+        "capstone_version": "5.0.7",
+        "game_executable_included": False,
+        "game_assets_included": False,
+    }
+    for key, value in expected.items():
+        if bundle.get(key) != value:
+            fail(f"manifest field {key!r} is {bundle.get(key)!r}, expected {value!r}")
+    if not re.fullmatch(r"[0-9a-f]{40}", str(bundle.get("source_commit", ""))):
+        fail("source_commit is missing or is not a full Git commit hash")
+    if "deadspace2" not in bundle.get("generated_modules", []):
+        fail("deadspace2 is not listed in generated_modules")
+
+    generated = ROOT / "generated"
+    report = generated / "deadspace2/report.json"
+    globals_file = generated / "input/ds2-globals.bin"
+    pe_tables = ROOT / "android/game/pe_tables.inc"
+    checks = {
+        "generated_report_sha256": report,
+        "modules_sha256": generated / "modules.inc",
+        "dispatch_sha256": generated / "dispatch.c",
+        "globals_sha256": globals_file,
+        "pe_tables_sha256": pe_tables,
+    }
+    for field, path in checks.items():
+        if not path.is_file():
+            fail(f"required generated file is missing: {path.relative_to(ROOT)}")
+        actual = sha256(path)
+        if bundle.get(field) != actual:
+            fail(f"{field} does not match {path.relative_to(ROOT)}")
+
+    report_data = json.loads(report.read_text(encoding="utf-8"))
+    if report_data.get("image_sha256") != module.get("sha256"):
+        fail("report image_sha256 does not match config/modules.json")
+    if report_data.get("original_sha256") != module.get("sha256"):
+        fail("report original_sha256 does not match config/modules.json")
+
+    for forbidden in (
+        ROOT / "generated/input/deadspace2.exe",
+        ROOT / "inputs/game/deadspace2.exe",
+    ):
+        if forbidden.exists():
+            fail(f"the original executable must not be included: {forbidden.relative_to(ROOT)}")
+
+    print("Verified offline AOT bundle:")
+    print(f"  EXE SHA-256: {module['sha256']}")
+    print(f"  Functions: {report_data.get('functions', 'unknown')}")
+    print(f"  PE globals: {globals_file.stat().st_size:,} bytes")
+    print(f"  PE tables: {pe_tables.stat().st_size:,} bytes")
+    print(f"  Disassembler: {bundle['disassembler_patch']} / Capstone {bundle['capstone_version']}")
+    print(f"  Source commit: {bundle['source_commit']}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
