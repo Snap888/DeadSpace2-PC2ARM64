@@ -110,8 +110,26 @@ def android_ndk():
     return android_sdk() / "ndk" / NDK_VERSION
 
 
+def host_tag():
+    """Android SDK host prebuilt tag for the current build machine."""
+    import platform
+    system = platform.system().lower()
+    if system == "windows":
+        return "windows"
+    if system == "darwin":
+        return "darwin"
+    if system == "linux":
+        return "linux"
+    raise SystemExit(f"Unsupported build host: {system}")
+
+
+def executable(name):
+    """Add the platform executable suffix where required."""
+    return name + (".exe" if os.name == "nt" else "")
+
+
 def llvm_bin():
-    return android_ndk() / "toolchains/llvm/prebuilt/windows-x86_64/bin"
+    return android_ndk() / "toolchains/llvm/prebuilt" / (host_tag() + "-x86_64/bin")
 
 
 def build_tools():
@@ -138,5 +156,5 @@ def java_bin():
 
 
 def adb():
-    found = android_sdk() / "platform-tools/adb.exe"
+    found = android_sdk() / "platform-tools" / executable("adb")
     return found if found.is_file() else Path(shutil.which("adb") or "adb")
