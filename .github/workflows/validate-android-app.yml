@@ -13,6 +13,7 @@ on:
       - "ext/android-port-build/tools/build_apk.py"
       - "ext/android-port-launcher/**"
       - ".github/workflows/validate-android-app.yml"
+      - ".github/workflows/build-apk.yml"
   workflow_dispatch:
 
 permissions:
@@ -47,6 +48,9 @@ jobs:
           test -x "$SDKMANAGER"
           "$SDKMANAGER" --licenses < <(yes)
           "$SDKMANAGER" "platforms;android-37.0" "build-tools;36.0.0"
+
+      - name: Parse the APK workflow YAML
+        run: ruby -e 'require "yaml"; YAML.load_file(".github/workflows/build-apk.yml")'
 
       - name: Validate and patch the pinned x86 disassembler
         run: |
