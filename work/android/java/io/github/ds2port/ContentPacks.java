@@ -16,6 +16,8 @@ final class ContentPacks {
     static final String EPISODE = "DS2DAT2.DAT", ICONS = "DS2DAT3.DAT", INI = "MarkerPatch.ini";
     static final String[] OPTIONAL = { EPISODE, ICONS };
     static final int MAX_INI = 64 * 1024;
+
+    private static String text(boolean russian, String ru, String en) { return russian ? ru : en; }
     boolean severed, icons, marker, invertABXY, skipIntro, fixInputHistory;
     int anisotropy;
 
@@ -38,15 +40,17 @@ final class ContentPacks {
 
     // BIGH: LE archive length, BE count/index end, then 12-byte rows at byte 16.
     // A file over 2 GiB is normal. Read only its index and two small entry samples.
-    static boolean checkArchive(File file, boolean episode) throws IOException {
+    static boolean checkArchive(File file, boolean episode) throws IOException { return checkArchive(file, episode, true); }
+
+    static boolean checkArchive(File file, boolean episode, boolean russian) throws IOException {
         try (RandomAccessFile in = new RandomAccessFile(file, "r")) {
             long size = in.length();
             if (size < 36 || in.readInt() != 0x42494748 ||
                     Integer.toUnsignedLong(Integer.reverseBytes(in.readInt())) != size)
-                throw new IOException(file.getName() + " 文件头或长度错误");
+                throw new IOException(file.getName() + text(russian, " — неверный заголовок или размер", " — invalid header or length"));
             int count = in.readInt(), end = in.readInt();
             if (count <= 0 || count > 1000000 || 24L + count * 12L != end || end > size)
-                throw new IOException(file.getName() + " 索引长度错误");
+                throw new IOException(file.getName() + text(russian, " — неверная длина индекса", " — invalid index length"));
             byte[] buffer = new byte[12 * Math.min(512, count)];
             ByteBuffer index = ByteBuffer.wrap(buffer);
             long stream = -1, level = -1;
@@ -60,7 +64,7 @@ final class ContentPacks {
                     long length = Integer.toUnsignedLong(index.getInt());
                     int key = index.getInt();
                     if (offset < end || length == 0 || offset + length > size)
-                        throw new IOException(file.getName() + " 数据越界");
+                        throw new IOException(file.getName() + text(russian, " — данные выходят за границы файла", " — data range exceeds file bounds"));
                     // DS2 case-insensitive path hashes, pdlc1_ch01_mng\pdlc1_ch01_mng.str and weller1.lvl.
                     if (key == 0x4f21d71f && length >= 16) stream = offset;
                     if (key == 0x73650f2a && length <= 4096) {
@@ -89,10 +93,12 @@ final class ContentPacks {
         }
     }
 
-    private void settings(File file) throws IOException {
+    private void settings(File file) throws IOException { settings(file, true); }
+
+    private void settings(File file, boolean russian) throws IOException {
         try (RandomAccessFile in = new RandomAccessFile(file, "r")) {
             long size = in.length();
-            if (size <= 0 || size > MAX_INI) throw new IOException("MarkerPatch.ini 长度无效");
+            if (size <= 0 || size > MAX_INI) throw new IOException(text(russian, "Некорректный размер MarkerPatch.ini", "Invalid MarkerPatch.ini length"));
             byte[] bytes = new byte[(int)size];
             in.readFully(bytes);
             String section = "";
@@ -121,38 +127,45 @@ final class ContentPacks {
         return new File(base, name);
     }
 
-    static ContentPacks inspect(File base, File extra) throws IOException {
+    static ContentPacks inspect(File base, File extra) throws IOException { return inspect(base, extra, true); }
+
+    static ContentPacks inspect(File base, File extra, boolean russian) throws IOException {
         ContentPacks result = new ContentPacks();
         if (extra != null) {
             File[] files = extra.listFiles();
-            if (files == null || files.length == 0) throw new IOException("补丁目录为空");
+            if (files == null || files.length == 0) throw new IOException(text(russian, "Папка дополнений пуста", "The add-on folder is empty"));
             for (File f : files) {
                 if (!f.isFile() || !f.getName().equals(canonical(f.getName(), true)))
-                    throw new IOException("补丁目录中有未识别文件 " + f.getName());
+                    throw new IOException(text(russian, "Неизвестный файл в папке дополнений: ", "Unrecognized file in add-on folder: ") + f.getName());
             }
         }
-        for (String name : BASE) checkArchive(pick(base, extra, name), false);
+        for (String name : BASE) checkArchive(pick(base, extra, name), false, russian);
         File dat2 = pick(base, extra, EPISODE), dat3 = pick(base, extra, ICONS);
         if (dat2.exists()) {
-            result.severed = checkArchive(dat2, true);
-            if (!result.severed) throw new IOException("2 号包缺少支持的 Severed 开场场景或关卡描述");
+            result.severed = checkArchive(dat2, true, russian);
+            if (!result.severed) throw new IOException(text(russian, "В DS2DAT2.DAT нет поддерживаемой вступительной сцены или описания уровня Severed", "DS2DAT2.DAT has no supported Severed intro scene or level descriptor"));
         }
         if (dat3.exists()) {
-            checkArchive(dat3, false);
+            checkArchive(dat3, false, russian);
             result.icons = true;
         }
         File ini = pick(base, extra, INI);
-        if (ini.exists()) result.settings(ini);
+        if (ini.exists()) result.settings(ini, russian);
         return result;
     }
 
-    String describe() {
-        String text = severed ? "Severed 剧情入口（实验）" : "本体";
-        if (icons) text += " · 3 号包";
-        if (marker) text += "\nMarker Patch 配置（部分支持）"
+    String describe() { return describe(true); }
+
+    String describe(boolean russian) {
+        String value = severed
+                ? text(russian, "Вступление Severed (экспериментально)", "Severed intro (experimental)")
+                : text(russian, "Основная игра", "Base game");
+        if (icons) value += russian ? " · пакет 3" : " · pack 3";
+        if (marker) value += (russian ? "\nНастройки Marker Patch (частичная поддержка)" : "\nMarker Patch settings (partial support)")
                 + (anisotropy > 0 ? " · AF ×" + anisotropy : "")
-                + (fixInputHistory ? " · 摇杆历史修正" : "")
-                + (invertABXY ? " · ABXY 互换" : "") + (skipIntro ? " · 跳过片头" : "");
-        return text;
+                + (fixInputHistory ? (russian ? " · коррекция истории стика" : " · stick history fix") : "")
+                + (invertABXY ? (russian ? " · поменять ABXY" : " · swap ABXY") : "")
+                + (skipIntro ? (russian ? " · пропуск заставки" : " · skip intro") : "");
+        return value;
     }
 }
