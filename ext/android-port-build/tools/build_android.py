@@ -358,7 +358,7 @@ def main():
         parser.error("--jobs must be positive")
     runtime, native_pinned, _ = native_dependencies(prepare=True)
     ndk = port.android_ndk()
-    clang = ndk / "toolchains/llvm/prebuilt/windows-x86_64/bin/clang.exe"
+    clang = port.llvm_bin() / port.executable("clang")
     if not clang.is_file():
         parser.error(f"NDK compiler not found: {clang}")
     generated = args.generated.resolve()
