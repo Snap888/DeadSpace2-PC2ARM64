@@ -1,0 +1,159 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Build a reproducible, EXE-free Android AOT input bundle on Termux.
+set -Eeuo pipefail
+
+REPO_URL="https://github.com/Snap888/DeadSpace2-PC2ARM64.git"
+BRANCH="main"
+GAME_DIR=""
+WORK="${HOME}/ds2-aot-work"
+OUTPUT="${PWD}/ds2-aot-inputs.tar.gz"
+UPLOAD=0
+RELEASE_TAG="ds2-build-inputs"
+
+usage() {
+  cat <<'EOF'
+Usage:
+  bash tools/termux_prepare_build_bundle.sh --game-dir "/storage/.../Dead Space 2" [options]
+
+Options:
+  --game-dir PATH   Folder containing deadspace2.exe (required)
+  --work-dir PATH   Working checkout (default ~/ds2-aot-work)
+  --output PATH     Output archive (default ./ds2-aot-inputs.tar.gz)
+  --branch NAME     Source branch (default main)
+  --upload          Upload archive to GitHub Release using gh CLI
+  --help            Show this help
+
+The script accepts only the exact executable revision pinned by config/modules.json.
+The executable itself and the game's DAT/movie assets are NEVER included in the archive.
+EOF
+}
+
+while (($#)); do
+  case "$1" in
+    --game-dir) GAME_DIR="${2:?}"; shift 2 ;;
+    --work-dir) WORK="${2:?}"; shift 2 ;;
+    --output) OUTPUT="${2:?}"; shift 2 ;;
+    --branch) BRANCH="${2:?}"; shift 2 ;;
+    --upload) UPLOAD=1; shift ;;
+    --help|-h) usage; exit 0 ;;
+    *) echo "Unknown argument: $1" >&2; usage >&2; exit 2 ;;
+  esac
+done
+
+[[ -n "$GAME_DIR" ]] || { echo "ERROR: --game-dir is required" >&2; exit 2; }
+command -v pkg >/dev/null || { echo "Run this script inside Termux." >&2; exit 2; }
+GAME_DIR="$(realpath "$GAME_DIR")"
+[[ -d "$GAME_DIR" ]] || { echo "Game folder not found: $GAME_DIR" >&2; exit 2; }
+EXE="$(find "$GAME_DIR" -type f -iname 'deadspace2.exe' -print -quit)"
+[[ -n "$EXE" ]] || { echo "deadspace2.exe was not found under: $GAME_DIR" >&2; exit 2; }
+
+pkg update -y
+pkg install -y git python clang make binutils coreutils findutils tar gzip
+python -m pip install --upgrade pip
+python -m pip install pefile capstone pyelftools
+
+if [[ ! -d "$WORK/.git" ]]; then
+  mkdir -p "$(dirname "$WORK")"
+  git clone --branch "$BRANCH" --recurse-submodules "$REPO_URL" "$WORK"
+else
+  git -C "$WORK" fetch origin "$BRANCH"
+  git -C "$WORK" checkout "$BRANCH"
+  git -C "$WORK" pull --ff-only origin "$BRANCH"
+  git -C "$WORK" submodule update --init --recursive
+fi
+ROOT="$(realpath "$WORK")"
+cd "$ROOT"
+
+EXPECTED="$(python -c 'import json; print(json.load(open("config/modules.json"))["modules"][0]["sha256"])')"
+ACTUAL="$(sha256sum "$EXE" | awk '{print $1}')"
+if [[ "$ACTUAL" != "$EXPECTED" ]]; then
+  echo "ERROR: unsupported Dead Space 2 executable revision." >&2
+  echo "Expected SHA-256: $EXPECTED" >&2
+  echo "Found SHA-256:    $ACTUAL" >&2
+  echo "No generated code was produced." >&2
+  exit 3
+fi
+
+mkdir -p inputs/game analysis/catalog generated
+cp "$EXE" inputs/game/deadspace2.exe
+LIFTER="$ROOT/ext/x86-recomp-lifter/reference/pcrecomp/tools"
+DISASM="$LIFTER/disasm/disasm32.py"
+[[ -f "$DISASM" ]] || { echo "Missing pcrecomp disassembler: $DISASM" >&2; exit 4; }
+
+echo "[1/5] Disassembling the verified executable to create the function catalog..."
+python "$DISASM" inputs/game/deadspace2.exe -o analysis/catalog/functions.json
+python - <<'PY'
+import gzip
+from pathlib import Path
+src = Path("analysis/catalog/functions.json")
+dst = Path("analysis/catalog/functions.json.gz")
+with src.open("rb") as inp, gzip.open(dst, "wb", compresslevel=6) as out:
+    out.write(inp.read())
+src.unlink()
+print(f"Created {dst}")
+PY
+
+echo "[2/5] Building the function catalog used by the DS2 lift..."
+python tools/make_catalog.py
+
+echo "[3/5] Lifting the main executable into generated C..."
+python tools/lift_deadspace.py
+
+echo "[4/5] Lifting additional entry points and generating PE data tables..."
+python tools/lift_extra.py
+mkdir -p generated/input
+cp inputs/game/deadspace2.exe generated/input/deadspace2.exe
+python tools/prepare_globals.py --generated generated
+
+# Do not ship the proprietary PC executable, full game assets, or the analysis copy.
+rm -f inputs/game/deadspace2.exe generated/input/deadspace2.exe
+rmdir generated/input 2>/dev/null || true
+rm -f analysis/catalog/functions.json.gz
+rm -f config/deadspace2.functions.json
+
+test -s generated/modules.inc
+test -s generated/dispatch.c
+test -s generated/deadspace2/report.json
+test -s android/game/pe_tables.inc
+
+STAGE="$(mktemp -d)"
+trap 'rm -rf "$STAGE"' EXIT
+mkdir -p "$STAGE/generated" "$STAGE/android/game"
+cp -a generated/. "$STAGE/generated/"
+cp android/game/pe_tables.inc "$STAGE/android/game/pe_tables.inc"
+cat > "$STAGE/build-input-bundle.json" <<EOF
+{
+  "format": 1,
+  "project": "Snap888/DeadSpace2-PC2ARM64",
+  "source_branch": "$BRANCH",
+  "source_commit": "$(git rev-parse HEAD)",
+  "game_executable_sha256": "$EXPECTED",
+  "game_executable_included": false,
+  "game_assets_included": false,
+  "generated_modules": ["deadspace2"],
+  "contents": ["generated/", "android/game/pe_tables.inc"]
+}
+EOF
+
+mkdir -p "$(dirname "$OUTPUT")"
+OUTPUT="$(realpath -m "$OUTPUT")"
+tar -czf "$OUTPUT" -C "$STAGE" .
+ARCHIVE_SHA="$(sha256sum "$OUTPUT" | awk '{print $1}')"
+echo
+echo "AOT bundle created: $OUTPUT"
+echo "SHA-256: $ARCHIVE_SHA"
+echo "Included: generated C, dispatch tables, PE globals initializer and build metadata."
+echo "Excluded: deadspace2.exe, DAT files, movies and all other game assets."
+
+if ((UPLOAD)); then
+  command -v gh >/dev/null || { echo "Install GitHub CLI (pkg install gh) and run gh auth login first." >&2; exit 5; }
+  gh auth status >/dev/null
+  if ! gh release view "$RELEASE_TAG" --repo Snap888/DeadSpace2-PC2ARM64 >/dev/null 2>&1; then
+    gh release create "$RELEASE_TAG" --repo Snap888/DeadSpace2-PC2ARM64 \
+      --title "Private local AOT build inputs" \
+      --notes "Generated AOT sources for the exact supported executable revision. Contains no game executable or game assets."
+  fi
+  gh release upload "$RELEASE_TAG" "$OUTPUT" --repo Snap888/DeadSpace2-PC2ARM64 --clobber
+  echo "Uploaded release asset."
+  echo "Bundle URL: https://github.com/Snap888/DeadSpace2-PC2ARM64/releases/download/$RELEASE_TAG/$(basename "$OUTPUT")"
+fi
