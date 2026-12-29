@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="io.github.ds2port">
+    package="io.github.ds2port"
+    android:versionCode="203010"
+    android:versionName="0.2.30-dev">
 
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="37" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
