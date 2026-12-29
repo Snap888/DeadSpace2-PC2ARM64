@@ -153,7 +153,7 @@ cat > "$STAGE/build-input-bundle.json" <<EOF
   "source_branch": "$BRANCH",
   "source_commit": "$(git rev-parse HEAD)",
   "game_executable_sha256": "$ACTUAL",
-  "disassembler_patch": "ds2-low-memory-v1",
+  "disassembler_patch": "ds2-low-memory-v2-bounded-capstone",
   "capstone_version": "5.0.7",
   "game_executable_included": false,
   "game_assets_included": false,
