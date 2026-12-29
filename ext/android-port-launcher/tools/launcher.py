@@ -84,7 +84,7 @@ def validate(spec):
             need(text_ok(app[key]), f"app.{key} must be a text or a map of texts")
     github = app.get("github", "")
     need(github == "" or re.fullmatch(r"[\w.-]+/[\w.-]+", github or ""), "app.github must be OWNER/NAME or empty")
-    for language in app.get("languages", ["en"]):
+    for language in app.get("languages", ["en", "ru"]):
         need(language in LANGUAGES, f"app.languages: {language} is not one of {', '.join(LANGUAGES)}")
     for entry in app.get("licenses", []):
         path = entry.get("path") if isinstance(entry, dict) else entry
