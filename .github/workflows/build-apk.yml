@@ -193,6 +193,9 @@ jobs:
         shell: pwsh
         env:
           DS2_VERSION: ${{ inputs.version }}
+          # The private PE image is intentionally excluded from the AOT bundle.
+          # Use the safe conservative ABI path for CI builds.
+          DS2_NO_IMAGE_ANALYSIS: "1"
         run: |
           if ([string]::IsNullOrWhiteSpace($env:DS2_VERSION)) {
             python ext/android-port-build/tools/build_apk.py
