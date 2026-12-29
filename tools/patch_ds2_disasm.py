@@ -59,8 +59,10 @@ def patch(source: str) -> str:
         """        functions = {}
         # DS2 has over 100k functions. A Python set plus an owner dict for every
         # decoded instruction can consume gigabytes. Keep the same first-owner
-        # semantics in one 32-bit slot per byte of the code range (about 92 MiB
-        # for this executable), while interior remains one byte per code byte.
+        # semantics in one 32-bit slot per byte of the code address span,
+        # rather than per instruction; memory stays bounded even when executable
+        # sections are separated by gaps. The interior bitmap remains one byte
+        # per address in the same span.
         # Zero means uncovered; every valid DS2 function VA is non-zero.
         owner = array("I", [0]) * max(0, code_end - code_start)
         interior = bytearray(max(0, code_end - code_start))
