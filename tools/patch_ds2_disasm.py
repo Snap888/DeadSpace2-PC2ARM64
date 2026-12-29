@@ -42,7 +42,7 @@ def patch(source: str) -> str:
     source = replace_once(
         source,
         "                                covered: set, queued: set,\n",
-        "                                covered: array, queued: set,\\n",
+        "                                covered: array, queued: set,\n",
         "compact owner-map type annotation",
     )
     source = replace_once(source,
