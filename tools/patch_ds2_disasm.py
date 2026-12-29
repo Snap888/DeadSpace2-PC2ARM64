@@ -22,6 +22,16 @@ def replace_once(source: str, old: str, new: str, label: str) -> str:
     return source.replace(old, new, 1)
 
 
+def replace_count(source: str, old: str, new: str, expected: int, label: str) -> str:
+    count = source.count(old)
+    if count != expected:
+        raise SystemExit(
+            f"{label}: expected {expected} upstream matches, found {count}; "
+            "the pcrecomp source changed and must be reviewed before patching"
+        )
+    return source.replace(old, new)
+
+
 def patch(source: str) -> str:
     if "DS2 low-memory patch v1" in source:
         return source
@@ -62,10 +72,10 @@ def patch(source: str) -> str:
 """,
         "compact owner assignment",
     )
-    source = replace_once(source,
-                          "                          if tgt in covered:\n",
-                          "                          if owner[tgt - code_start]:\n",
-                          "branch target covered lookup")
+    source = replace_count(source,
+                           "                          if tgt in covered:\n",
+                           "                          if owner[tgt - code_start]:\n",
+                           2, "branch/callback target covered lookup")
     source = replace_once(
         source,
         "                              if tgt in functions or owner.get(tgt) == func.address:\n",
