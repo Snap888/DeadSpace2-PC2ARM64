@@ -60,7 +60,7 @@ if [[ ! -x "$VENV/bin/python" ]]; then
 fi
 source "$VENV/bin/activate"
 python -m pip install --upgrade pip
-python -m pip install pefile capstone pyelftools
+python -m pip install "pefile==2024.8.26" "capstone==5.0.7" pyelftools
 
 if [[ ! -d "$WORK/.git" ]]; then
   mkdir -p "$(dirname "$WORK")"
@@ -95,15 +95,20 @@ if [[ ! -f "$DISASM" ]]; then
 fi
 [[ -f "$DISASM" ]] || { echo "pcrecomp disassembler is still missing: $DISASM" >&2; exit 4; }
 
+# Keep full x86 discovery, but replace per-instruction Python hash tables with
+# a compact owner map and stream the 100k+ function catalog to avoid OOM/SIGSEGV.
+python tools/patch_ds2_disasm.py "$DISASM"
+
 echo "[1/5] Disassembling the verified executable to create the function catalog..."
-python "$DISASM" inputs/game/deadspace2.exe -o analysis/catalog/functions.json
+PYTHONFAULTHANDLER=1 python "$DISASM" inputs/game/deadspace2.exe -o analysis/catalog/functions.json
 python - <<'PY'
 import gzip
+import shutil
 from pathlib import Path
 src = Path("analysis/catalog/functions.json")
 dst = Path("analysis/catalog/functions.json.gz")
 with src.open("rb") as inp, gzip.open(dst, "wb", compresslevel=6) as out:
-    out.write(inp.read())
+    shutil.copyfileobj(inp, out, length=1024 * 1024)
 src.unlink()
 print(f"Created {dst}")
 PY
@@ -143,6 +148,8 @@ cat > "$STAGE/build-input-bundle.json" <<EOF
   "source_branch": "$BRANCH",
   "source_commit": "$(git rev-parse HEAD)",
   "game_executable_sha256": "$ACTUAL",
+  "disassembler_patch": "ds2-low-memory-v1",
+  "capstone_version": "5.0.7",
   "game_executable_included": false,
   "game_assets_included": false,
   "generated_modules": ["deadspace2"],
