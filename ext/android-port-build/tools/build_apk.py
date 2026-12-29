@@ -168,7 +168,14 @@ def main():
     java = port.java_bin()
     library = args.library or ROOT / "build/android" / port.LIBRARY_FILE
     if not args.library and not args.host64:
-        run(sys.executable, Path(__file__).resolve().parent / "build_android.py", "--shared")
+        build_args = ["--shared"]
+        # CI receives generated AOT sources, not the proprietary PE image.
+        # The optional whole-program analyses re-decode that image; without it,
+        # retain the conservative full call protocol rather than failing the build.
+        if os.environ.get("DS2_NO_IMAGE_ANALYSIS") == "1":
+            build_args.append("--no-call-protocol")
+            print("PE image absent: disabling optional call-protocol and x87 analysis; using conservative ABI", flush=True)
+        run(sys.executable, Path(__file__).resolve().parent / "build_android.py", *build_args)
     library = library.resolve()
     data = library.read_bytes()
     if len(data) < 64 or data[:5] != b"\x7fELF\x02" or struct.unpack_from("<HH", data, 16) != (3, 183):
