@@ -59,6 +59,7 @@ jobs:
           git clone --depth 1 --branch android-port-fixes https://github.com/Plastiquewind/pcrecomp.git build/pcrecomp
           python tools/patch_ds2_disasm.py build/pcrecomp/tools/disasm/disasm32.py
           python -m py_compile build/pcrecomp/tools/disasm/disasm32.py
+          python build/pcrecomp/tools/disasm/disasm32.py --selftest
 
       - name: Stage game activity and launcher
         run: |
