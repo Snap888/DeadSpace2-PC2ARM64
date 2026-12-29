@@ -1,0 +1,91 @@
+{
+  "tag": "R1.0.5",
+  "title": "R1.0.5 正式版",
+  "version": "1.0.5",
+  "channel": "stable",
+  "displayName": "DeadSpace2Port",
+  "android": {
+    "packageId": "com.somjs.ds2.android",
+    "build": 101,
+    "signer": "b1131e0bc8aa0d121b259ed7e67829bfd241bd8a48764b37675487ddac720956",
+    "nativeSha256": "20cb73ce00bda1cef56c68b11545ed23c91f3e0908ed1f13a58cc9bed948d07c",
+    "angleSha256": "3e5ed641f2833e7544e7bdc0d73b7bd497b96d6c357f8a7562c5b94f53dc36c1",
+    "defaultBackend": "System GLES",
+    "experimentalBackend": "Vulkan (ANGLE)",
+    "bufferModes": 13,
+    "diagnosticModes": 3,
+    "physicalRightStick": {
+      "default": "original",
+      "initialTenths": 120,
+      "rangeTenths": [
+        0,
+        400
+      ],
+      "buttonStepTenths": 10
+    },
+    "gameVibrationDefault": false,
+    "antiAliasing": "SMAA 1x"
+  },
+  "ios": {
+    "bundleId": "com.somjs.ds2.ios.lc",
+    "build": 101,
+    "uuid": "49891F01-C253-3F75-80C1-821FF856DF19",
+    "physicalRightStick": {
+      "default": "original",
+      "initialTenths": 120,
+      "rangeTenths": [
+        0,
+        400
+      ],
+      "buttonStepTenths": 10
+    },
+    "antiAliasing": "SMAA 1x"
+  },
+  "testControlScheme": "Latter_Brilliant compat",
+  "files": {
+    "SomJs-DS2-Android-arm64-1.0.5.apk": {
+      "bytes": 45909479,
+      "sha256": "310d2c328772d9ac14fbafdb873d7c42314739492be5024161ed94712694c5b5"
+    },
+    "SomJs-DS2-arm64-iOS-1.0.5-R1.0.5-LC.ipa": {
+      "bytes": 33925910,
+      "sha256": "0709b8ad1ab2cf266a2843f9c6e3f1a7097f86c5c301b551f9f053d200fc1665"
+    },
+    "SomJs-DS2-iOS-R1.0.5-LC-symbols.zip": {
+      "bytes": 36924396,
+      "sha256": "76d5eba522d0ee3687d35c2ca3fc1128de31fd574eabd17c246e711777789594"
+    },
+    "DS2-R1.0.5-Guide.en.html": {
+      "bytes": 23737,
+      "sha256": "b634585efd69ba491429e75dcc72e0797ba5b21038bd291ef9cfe502ef0d5c9c"
+    },
+    "DS2-R1.0.5-Guide.zh-Hans.html": {
+      "bytes": 20622,
+      "sha256": "53f14858e2c8ee9e9aacafa90ddc5a8b42585e2577218a11f417a7f784906d85"
+    },
+    "DS2-R1.0.5-Latter-Brilliant.html": {
+      "bytes": 56351,
+      "sha256": "6a93115fc39415fb9827c85701c2e3d81ca948317f48ca493214b0c859c23bc1"
+    },
+    "SomJs-DS2-Android-R1.0.5-Tester.zip": {
+      "bytes": 45943285,
+      "sha256": "f82b9b78be5a1b87676251ae4d66ade7b5cb416fb844909cf12cc85aa9be9fd6"
+    },
+    "SomJs-DS2-iOS-R1.0.5-Tester.zip": {
+      "bytes": 33959729,
+      "sha256": "121cb0ed3c477376f104c12a9115989d3f1620241c7985839ecded4f45825533"
+    },
+    "DS2-R1.0.5-Latter-Brilliant.en.png": {
+      "bytes": 946450,
+      "sha256": "5175490b2af0ed4211945a7a722de6081d3405c7c637aad6cec994de91ca9920"
+    },
+    "DS2-R1.0.5-Latter-Brilliant.zh-Hans.png": {
+      "bytes": 981416,
+      "sha256": "8d251d699f3dcc61fe7bd4667c0ae904a2ceed76fa13ca55946f817591e71548"
+    },
+    "SHA256SUMS.txt": {
+      "bytes": 1001,
+      "sha256": "216542475fdbe2046aeacd1c9f75b03c061297dabe9b459ed0042586a8bea98e"
+    }
+  }
+}

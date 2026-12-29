@@ -1,0 +1,25 @@
+{
+  "appVersion": "1.0.5",
+  "androidBuild": 101,
+  "iosBuild": 101,
+  "patches": {
+    "android-template.patch": {
+      "sha256": "f830c7be66508026e1b0bcba76d4427c84841b8cd8e47144d80df41dfb658971",
+      "files": {
+        "stage.py": {
+          "before": "71449125957b2c401b687274265396d95a28e4a9558b4b695e0bf26eb1393137",
+          "after": "d97396d77082a220c16a9a2eea2ebd125fb62bd59aadcc3a8d3b5eea89a30c1c"
+        }
+      }
+    },
+    "ios-template.patch": {
+      "sha256": "779195fc8347804b14219aa313457ca6637c07963e6904e102e50575b2cc750b",
+      "files": {
+        "ios/delta/apply_to_clone.py": {
+          "before": "3e68cbc6520a3472917eab4636cad902b707812aa242cf6d8206c76d7855bc7b",
+          "after": "d52b67e78ec483487c22c2da872025628f5e0515da48c397a6c42ec4e44a5634"
+        }
+      }
+    }
+  }
+}

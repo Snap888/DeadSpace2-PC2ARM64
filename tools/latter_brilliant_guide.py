@@ -1,11 +1,11 @@
-"""Assemble the two printable guides and the offline interactive page for R1.0.4."""
+"""Assemble the two printable guides and the offline interactive page for R1.0.5."""
 import argparse
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / "docs/controls"
-NAME = "DS2-R1.0.4-Latter-Brilliant"
+NAME = "DS2-R1.0.5-Latter-Brilliant"
 LANGS = ("zh-Hans", "en")
 
 # Keep the original content of earlier offline guides reproducible.
@@ -30,39 +30,41 @@ LEGACY_TEXT = [
 
 
 def version_text(text, tag):
-    if tag == "R1.0.4":
+    if tag == "R1.0.5":
         return text
+    if tag == "R1.0.4":
+        return text.replace("1.0.5", "1.0.4")
     if tag == "R1.0.3":
-        return text.replace("1.0.4", "1.0.3")
+        return text.replace("1.0.5", "1.0.3")
     if tag == "R1.0.2":
-        return text.replace("1.0.4", "1.0.2")
+        return text.replace("1.0.5", "1.0.2")
     if tag == "R1.0.0":
-        return text.replace("1.0.4", "1.0.0")
+        return text.replace("1.0.5", "1.0.0")
     if tag not in ("R0.9.4", "R0.9.5", "R0.9.6"):
         raise ValueError(tag)
     if tag != "R0.9.6":
         for new, prior in LEGACY_TEXT:
             text = text.replace(new, prior)
-    return text.replace("R1.0.4", tag).replace("1.0.4", "0.85." + tag.rsplit(".", 1)[1])
+    return text.replace("R1.0.5", tag).replace("1.0.5", "0.85." + tag.rsplit(".", 1)[1])
 
 
-def illustration(lang, tag="R1.0.4"):
+def illustration(lang, tag="R1.0.5"):
     svg = (ART / f"latter-brilliant.{lang}.svg").read_text(encoding="utf-8")
     node = ET.fromstring(svg)
     if node.get("viewBox") != "0 0 1120 1824" or svg.count('id="corner-key"') != 1:
         raise ValueError("Unexpected illustration dimensions or controls")
     if "Latter_Brilliant compat" not in svg or "R1.0.4" not in svg:
         raise ValueError("Unexpected preset or version")
-    return version_text(svg.strip(), tag)
+    return version_text(svg.strip().replace("1.0.4", "1.0.5"), tag)
 
 
-def offline_page(tag="R1.0.4"):
+def offline_page(tag="R1.0.5"):
     page = (ART / "latter-brilliant.template.html").read_text(encoding="utf-8")
     for lang, marker in zip(LANGS, ("<!--ZH_ART-->", "<!--EN_ART-->")):
         if page.count(marker) != 1:
             raise ValueError("Missing inline illustration slot")
         page = page.replace(marker, illustration(lang))
-    return version_text(page, tag).encode("utf-8")
+    return version_text(page.replace("1.0.4", "1.0.5"), tag).encode("utf-8")
 
 
 def render(directory):

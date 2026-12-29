@@ -1,5 +1,11 @@
 # 版本记录
 
+## R1.0.5 正式版
+
+Android 和 iOS 均为 **1.0.5（101）**。修复了使用实体手柄时，右摇杆只往左或右推，普通跟随视角有时不转或突然停住的问题。触屏和陀螺仪手感、手柄死区设置均保持不变。本次没有额外图形或音频修复。
+
+[双端下载](https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.5) · [校验值](R1.0.5.json) · [更新说明与日志导出](r1.0.5-release-notes.md) · [中文指南](r1.0.5-guide.zh-Hans.md) · [English guide](r1.0.5-guide.en.md) · [Latter_Brilliant 操作图](../controls/README.md) · [构建与验证](../../work/r105/README.md)
+
 ## R1.0.4 正式版
 
 Android 和 iOS 均为 **1.0.4（100）**。实体手柄右摇杆现在可以单独调死区，默认保留原版手感。轻推起转慢时先试 12%，松手会漂移就调高。 本次没有额外图形修复。

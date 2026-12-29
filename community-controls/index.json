@@ -1,42 +1,42 @@
 {
   "format": 1,
   "android": {
-    "version": "1.0.4",
-    "tag": "R1.0.4",
-    "asset": "SomJs-DS2-Android-arm64-1.0.4.apk",
-    "titleZh": "R1.0.4 正式版",
-    "titleEn": "R1.0.4 Official Release",
-    "url": "https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.4",
+    "version": "1.0.5",
+    "tag": "R1.0.5",
+    "asset": "SomJs-DS2-Android-arm64-1.0.5.apk",
+    "titleZh": "R1.0.5 正式版",
+    "titleEn": "R1.0.5 Official Release",
+    "url": "https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.5",
     "notesZh": [
-      "1.0.4（100）新增「游戏设置 → 操控 → 实体手柄右摇杆死区」。默认关闭，保留原版手感。",
-      "轻推起转慢可先试 12%，松手漂移就调高。滑条范围 0–40%，精度 0.1%，加减每次调 1 个百分点。保存后下次启动生效。",
-      "打开状态诊断悬浮窗后，日志增加手柄事件送达与游戏读取计时。本次没有额外图形修复。"
+      "1.0.5（101）补上此前漏合并的分支，大幅改善手柄右摇杆失灵的问题。纯水平推杆时，普通跟随视角现在可以持续左右转动。",
+      "保留现在的死区和灵敏度即可。找一处能自由转动镜头的位置，不举枪，分别向左右平推右摇杆，再试从斜推慢慢转到水平方向。",
+      "触屏和陀螺仪手感、手柄死区设置均保持不变。本次没有额外图形或音频修复。"
     ],
     "notesEn": [
-      "1.0.4 (100) adds Game settings → Controls → Controller right stick dead zone. The original response is the default.",
-      "Try 12% for a lighter start. Raise it if the camera drifts. The slider spans 0–40% in 0.1% steps. Tap − or + to adjust by one percentage point. Save and start the game again.",
-      "Enabling the state diagnostic overlay adds controller event and polling timings to the log. No graphics changes in this release."
+      "1.0.5 (101) includes a fix that missed the previous merge. The follow camera now keeps turning when the right stick moves straight left or right.",
+      "Keep your current dead zone and sensitivity. In a spot where you can look around freely, lower your weapon and move the right stick left and right. Then ease it from a diagonal to a horizontal position. The camera should keep turning.",
+      "Touch, gyro and controller dead zone settings are unchanged. This update includes no graphics or audio changes."
     ],
-    "notes": "1.0.4 (100) adds Game settings → Controls → Controller right stick dead zone. The original response is the default. Try 12% for a lighter start. Raise it if the camera drifts. The slider spans 0–40% in 0.1% steps. Tap − or + to adjust by one percentage point. Save and start the game again. Enabling the state diagnostic overlay adds controller event and polling timings to the log. No graphics changes in this release."
+    "notes": "1.0.5 (101) includes a fix that missed the previous merge. The follow camera now keeps turning when the right stick moves straight left or right. Keep your current dead zone and sensitivity. In a spot where you can look around freely, lower your weapon and move the right stick left and right. Then ease it from a diagonal to a horizontal position. The camera should keep turning. Touch, gyro and controller dead zone settings are unchanged. This update includes no graphics or audio changes."
   },
   "ios": {
-    "version": "1.0.4",
-    "tag": "R1.0.4",
-    "asset": "SomJs-DS2-arm64-iOS-1.0.4-R1.0.4-LC.ipa",
-    "titleZh": "R1.0.4 正式版",
-    "titleEn": "R1.0.4 Official Release",
-    "url": "https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.4",
+    "version": "1.0.5",
+    "tag": "R1.0.5",
+    "asset": "SomJs-DS2-arm64-iOS-1.0.5-R1.0.5-LC.ipa",
+    "titleZh": "R1.0.5 正式版",
+    "titleEn": "R1.0.5 Official Release",
+    "url": "https://github.com/SomJsA/DeadSpace2-PC2ARM64/releases/tag/R1.0.5",
     "notesZh": [
-      "1.0.4（100）新增「游戏设置 → 实体手柄 → 右摇杆死区」。默认关闭，保留原版手感。",
-      "轻推起转慢可先试 12%，松手漂移就调高。滑条范围 0–40%，精度 0.1%，加减每次调 1 个百分点。保存后下次启动生效。",
-      "关闭开关可恢复原版并保留上次调好的数值。本次没有额外图形修复。"
+      "1.0.5（101）补上此前漏合并的分支，大幅改善手柄右摇杆失灵的问题。纯水平推杆时，普通跟随视角现在可以持续左右转动。",
+      "保留现在的死区和灵敏度即可。找一处能自由转动镜头的位置，不举枪，分别向左右平推右摇杆，再试从斜推慢慢转到水平方向。",
+      "触屏和陀螺仪手感、手柄死区设置均保持不变。本次没有额外图形或音频修复。"
     ],
     "notesEn": [
-      "1.0.4 (100) adds Game Settings → Physical Controller → Right stick dead zone. The original response is the default.",
-      "Try 12% for a lighter start. Raise it if the camera drifts. The slider spans 0–40% in 0.1% steps. Tap − or + to adjust by one percentage point. Save and start the game again.",
-      "Turn the switch off to restore the original response and keep your custom value. No graphics changes in this release."
+      "1.0.5 (101) includes a fix that missed the previous merge. The follow camera now keeps turning when the right stick moves straight left or right.",
+      "Keep your current dead zone and sensitivity. In a spot where you can look around freely, lower your weapon and move the right stick left and right. Then ease it from a diagonal to a horizontal position. The camera should keep turning.",
+      "Touch, gyro and controller dead zone settings are unchanged. This update includes no graphics or audio changes."
     ],
-    "notes": "1.0.4 (100) adds Game Settings → Physical Controller → Right stick dead zone. The original response is the default. Try 12% for a lighter start. Raise it if the camera drifts. The slider spans 0–40% in 0.1% steps. Tap − or + to adjust by one percentage point. Save and start the game again. Turn the switch off to restore the original response and keep your custom value. No graphics changes in this release."
+    "notes": "1.0.5 (101) includes a fix that missed the previous merge. The follow camera now keeps turning when the right stick moves straight left or right. Keep your current dead zone and sensitivity. In a spot where you can look around freely, lower your weapon and move the right stick left and right. Then ease it from a diagonal to a horizontal position. The camera should keep turning. Touch, gyro and controller dead zone settings are unchanged. This update includes no graphics or audio changes."
   },
   "profiles": [
     {
