@@ -161,6 +161,7 @@ jobs:
             "build-input-bundle.json",
             "config/modules.json",
             "tools/prepare_android_app.py",
+            "tools/validate_aot_bundle.py",
             "ext/android-port-build/tools/build_apk.py",
             "ext/android-port-build/tools/build_android.py",
             "ext/android-win32-d3d9-host/host",
@@ -177,6 +178,8 @@ jobs:
             $missing | ForEach-Object { Write-Host " - $_" }
             throw "The verified AOT bundle or Android app sources are incomplete. The original EXE and game assets are intentionally not required in CI; native dependencies are built during APK assembly. The workflow never embeds or redistributes game data."
           }
+          python tools/validate_aot_bundle.py
+          if ($LASTEXITCODE -ne 0) { throw "Offline AOT bundle integrity validation failed" }
 
       - name: Build signed ARM64 APK
         shell: pwsh
