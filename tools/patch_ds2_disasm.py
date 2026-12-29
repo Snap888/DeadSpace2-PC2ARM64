@@ -33,8 +33,67 @@ def replace_count(source: str, old: str, new: str, expected: int, label: str) ->
 
 
 def patch(source: str) -> str:
-    if "DS2 low-memory patch v1" in source:
+    if "DS2 low-memory patch v2" in source:
         return source
+
+    # Upgrade installations that already received v1 without reapplying its
+    # memory-map and streaming transformations.
+    if "DS2 low-memory patch v1" in source:
+        source = source.removeprefix("# DS2 low-memory patch v1\\n")
+        source = replace_once(
+            source,
+            """            try:
+                code = read_va(addr, size)
+            except Exception:
+                continue
+            end = addr + size
+            for ins in md.disasm(code, addr):
+""",
+            """            try:
+                code = read_va(addr, size)
+                if not code:
+                    continue
+                # Bound native Capstone work to decode()'s small batches.
+                # A full recovered function can be very large; md.disasm()
+                # decodes it in one C call and can abort the native engine.
+                code = bytes(code[:size])
+            except Exception:
+                continue
+            if not code:
+                continue
+            end = addr + len(code)
+            for ins in decode(md, code, addr):
+""",
+            "bounded Capstone dispatch-target decoding",
+        )
+        return "# DS2 low-memory patch v2\\n" + source
+
+    source = replace_once(
+        source,
+        """            try:
+                code = read_va(addr, size)
+            except Exception:
+                continue
+            end = addr + size
+            for ins in md.disasm(code, addr):
+""",
+        """            try:
+                code = read_va(addr, size)
+                if not code:
+                    continue
+                # Bound native Capstone work to decode()'s small batches.
+                # A full recovered function can be very large; md.disasm()
+                # decodes it in one C call and can abort the native engine.
+                code = bytes(code[:size])
+            except Exception:
+                continue
+            if not code:
+                continue
+            end = addr + len(code)
+            for ins in decode(md, code, addr):
+""",
+        "bounded Capstone dispatch-target decoding",
+    )
 
     source = replace_once(source, "import re\n",
                           "import re\nfrom array import array\n",
