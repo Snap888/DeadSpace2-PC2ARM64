@@ -240,6 +240,10 @@ def main() -> int:
         if not source_path.is_file():
             raise SystemExit(f"Missing reviewed Android source: {source_path.relative_to(ROOT)}")
         text = source_path.read_text(encoding="utf-8")
+        if name == "GameActivity.java" and "String uiText(String russian, String english)" not in text:
+            raise SystemExit("GameActivity is missing the localized launcher text helper")
+        if name == "TouchPad.java" and "game.uiText(" not in text:
+            raise SystemExit("TouchPad is missing Russian/English localization calls")
         if name == "GameActivity.java":
             text = integrate_game_activity(text)
         target = JAVA / name
