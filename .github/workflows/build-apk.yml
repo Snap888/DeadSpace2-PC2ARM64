@@ -136,7 +136,7 @@ jobs:
           if ($missing.Count -gt 0) {
             Write-Host "Required build inputs absent from this checkout:"
             $missing | ForEach-Object { Write-Host " - $_" }
-            throw "Cannot produce a playable APK from the public source snapshot alone. Supply the project's generated source tree, private PC executable input and prebuilt native dependency bundle through the project's approved build-input process. The workflow does not download, embed or redistribute game data."
+            throw "The Termux AOT archive supplies only executable-derived C and PE tables. This checkout still lacks Android app/launcher source files or native dependency build outputs. Restore those project components before an APK can be built. The workflow never embeds or redistributes game data."
           }
 
       - name: Build signed ARM64 APK
