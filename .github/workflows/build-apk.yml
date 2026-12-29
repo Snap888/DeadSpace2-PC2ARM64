@@ -1,42 +1,48 @@
 name: Build Dead Space 2 Android APK
 
 on:
+  push:
+    branches: [main, mod]
+  pull_request:
+    branches: [main, mod]
   workflow_dispatch:
     inputs:
       version:
-        description: APK version name
-        required: true
-        default: 1.0.6
+        description: APK version name (leave empty to use AndroidManifest.xml)
+        required: false
+        default: ""
         type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: ds2-apk-${{ github.ref }}
+  group: ds2-apk-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build-apk:
+    name: Build ARM64 APK
     runs-on: windows-latest
-    timeout-minutes: 180
+    timeout-minutes: 240
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: mod
+          submodules: recursive
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: "3.12"
+          cache: pip
 
       - name: Set up JDK
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: "21"
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -48,16 +54,28 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Android SDK installation failed" }
 
       - name: Install Python build dependencies
-        run: python -m pip install --upgrade pefile capstone pyelftools
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pefile capstone pyelftools
 
-      - name: Check full game build inputs
+      - name: Validate source and generated build inputs
         shell: pwsh
         run: |
           $required = @(
             "android/app/AndroidManifest.xml",
+            "android/app/res",
             "android/port.json",
-            "generated",
+            "android/game/build.json",
+            "generated/modules.inc",
+            "config/modules.json",
             "inputs/game/deadspace2.exe",
+            "ext/android-port-build/tools/build_apk.py",
+            "ext/android-port-build/tools/build_android.py",
+            "ext/android-win32-d3d9-host/host",
+            "ext/android-port-launcher/tools/launcher.py",
+            "ext/android-port-app/src",
+            "ext/x86-recomp-lifter/tools",
             "ext/android-port-native-libs/build/dxvk/build-receipt.json",
             "ext/android-port-native-libs/build/native-audio/build-receipt.json",
             "ext/android-port-native-libs/build/turnip-runtime/build-receipt.json",
@@ -65,30 +83,71 @@ jobs:
           )
           $missing = @($required | Where-Object { -not (Test-Path $_) })
           if ($missing.Count -gt 0) {
-            Write-Host "The repository snapshot does not contain the complete private/generated Android port build inputs:"
+            Write-Host "Required build inputs absent from this checkout:"
             $missing | ForEach-Object { Write-Host " - $_" }
-            throw "Cannot build a playable APK until these project inputs and generated native dependencies are supplied. No game data is downloaded or embedded by this workflow."
+            throw "Cannot produce a playable APK from the public source snapshot alone. Supply the project's generated source tree, private PC executable input and prebuilt native dependency bundle through the project's approved build-input process. The workflow does not download, embed or redistribute game data."
           }
 
-      - name: Build ARM64 APK
+      - name: Build signed ARM64 APK
         shell: pwsh
+        env:
+          DS2_VERSION: ${{ inputs.version }}
         run: |
-          python ext/android-port-build/tools/build_apk.py --version "${{ inputs.version }}"
+          if ([string]::IsNullOrWhiteSpace($env:DS2_VERSION)) {
+            python ext/android-port-build/tools/build_apk.py
+          } else {
+            python ext/android-port-build/tools/build_apk.py --version "$env:DS2_VERSION"
+          }
           if ($LASTEXITCODE -ne 0) { throw "APK build failed" }
 
-      - name: Verify APK exists
+      - name: Verify APK, signature, ABI and checksum
         shell: pwsh
         run: |
           $apk = "build/apk/ds2.apk"
+          $receipt = "build/apk/ds2.json"
           if (-not (Test-Path $apk)) { throw "Expected APK not found: $apk" }
-          Get-FileHash $apk -Algorithm SHA256 | Format-List
+          if (-not (Test-Path $receipt)) { throw "Build receipt not found: $receipt" }
 
-      - name: Upload APK and build receipt
+          $sdk = "$env:ANDROID_HOME"
+          $buildTools = Join-Path $sdk "build-tools/36.0.0"
+          & (Join-Path $buildTools "zipalign.exe") -c -P 16 -v 4 $apk
+          if ($LASTEXITCODE -ne 0) { throw "APK zip alignment verification failed" }
+
+          & (Join-Path $buildTools "apksigner.bat") verify --verbose $apk
+          if ($LASTEXITCODE -ne 0) { throw "APK signature verification failed" }
+
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $apk))
+          try {
+            $names = @($zip.Entries | ForEach-Object { $_.FullName })
+            if ($names -notcontains "lib/arm64-v8a/libds2.so") {
+              throw "APK does not contain lib/arm64-v8a/libds2.so"
+            }
+            if (-not ($names | Where-Object { $_ -match '^lib/arm64-v8a/.*\.so$' })) {
+              throw "APK contains no ARM64 native libraries"
+            }
+            $forbidden = @($names | Where-Object { $_ -match '(?i)(\.exe|\.dat|\.vp6|\.bik|\.binka|\.jks|\.p12)$|deadspace2|keystore' })
+            if ($forbidden.Count -gt 0) {
+              $forbidden | ForEach-Object { Write-Host "Forbidden APK entry: $_" }
+              throw "APK unexpectedly contains game data or signing material"
+            }
+          } finally {
+            $zip.Dispose()
+          }
+
+          $hash = (Get-FileHash -Algorithm SHA256 $apk).Hash.ToLowerInvariant()
+          "$hash  ds2.apk" | Set-Content "build/apk/SHA256SUMS.txt" -Encoding ascii
+          Write-Host "APK SHA-256: $hash"
+          Get-Content $receipt
+
+      - name: Upload APK, receipt and checksum
         uses: actions/upload-artifact@v4
         with:
-          name: DeadSpace2-Android-ARM64-${{ inputs.version }}
+          name: DeadSpace2-Android-ARM64-${{ github.run_number }}
           path: |
             build/apk/ds2.apk
             build/apk/ds2.json
+            build/apk/SHA256SUMS.txt
           if-no-files-found: error
+          compression-level: 0
           retention-days: 14
