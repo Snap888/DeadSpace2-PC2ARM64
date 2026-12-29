@@ -141,6 +141,9 @@ jobs:
           python ext/android-port-launcher/tools/launcher.py check --spec android/port.json
           if ($LASTEXITCODE -ne 0) { throw "Android launcher specification is invalid" }
 
+          python ext/android-port-launcher/tools/icons.py check android/app/res
+          if ($LASTEXITCODE -ne 0) { throw "Android adaptive icon validation failed" }
+
       - name: Validate source and generated build inputs
         shell: pwsh
         run: |
