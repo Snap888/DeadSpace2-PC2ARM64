@@ -9,7 +9,7 @@ import zlib
 import pefile
 
 ROOT = Path(__file__).resolve().parents[1]
-PIN = "75e7ee56e867463126a2433e0386926a921dba96498fd439db989b8b8edc4721"
+PIN = "03edad59768b27e3e9b35f7bfe2e672ba5547ce727bc003d9dccba5e7cee25a9"
 
 
 def need(ok, why):
