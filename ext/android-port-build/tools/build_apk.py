@@ -196,8 +196,8 @@ def main():
         pinned = {path: sha(path) for path in runtime.values()}
         # Everything the 64-bit APK carries: DXVK and its MinGW headers, the Turnip runtime and its helpers, the
         # statically linked vkd3d-shader, and the NDK's libc++ shared runtime.
-        licenses = [path for path in (port.NATIVE / "reference/dxvk/LICENSE",
-                                      port.NATIVE / "reference/dxvk/include/native/directx/COPYING.MinGW-w64.txt")
+        licenses = [path for path in (port.NATIVE / "build/src/dxvk/LICENSE",
+                                      port.NATIVE / "build/src/dxvk/include/native/directx/COPYING.MinGW-w64.txt")
                     if path.is_file()]
         turnip = json.loads((port.NATIVE / "build/turnip-runtime/build-receipt.json").read_text())
         licenses += [port.NATIVE / item["path"] for item in turnip.get("licenses", [])
