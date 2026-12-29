@@ -246,6 +246,7 @@ def main() -> int:
         target.write_text(text, encoding="utf-8", newline="\n")
         print(f"staged {target.relative_to(ROOT)} ({len(text)} chars)")
     print("Android app sources staged; launcher owns the MAIN/LAUNCHER entry point.")
+    print("Launcher integration: ru/en localization, renderer/options handoff, first-frame and exit reporting.")
     return 0
 
 
