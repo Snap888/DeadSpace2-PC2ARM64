@@ -46,8 +46,10 @@ def sha(path):
     # so checkout configuration cannot invalidate otherwise identical sources.
     # This is intentionally limited to CRLF -> LF; all other byte changes remain
     # detectable by the pinned SHA-256 manifest.
-    if b"\r\n" in data:
-        data = data.replace(b"\r\n", b"\n")
+    # Canonicalize all conventional newline encodings. Some Windows-generated
+    # files contain bare CR as well as CRLF; normalize both before comparing
+    # against the LF-based source manifest. Binary files are not present here.
+    data = data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
     return hashlib.sha256(data).hexdigest()
 
 
