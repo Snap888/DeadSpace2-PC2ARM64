@@ -141,9 +141,14 @@ trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/generated" "$STAGE/android/game"
 cp -a generated/. "$STAGE/generated/"
 cp android/game/pe_tables.inc "$STAGE/android/game/pe_tables.inc"
+REPORT_SHA="$(sha256sum generated/deadspace2/report.json | awk '{print $1}')"
+MODULES_SHA="$(sha256sum generated/modules.inc | awk '{print $1}')"
+DISPATCH_SHA="$(sha256sum generated/dispatch.c | awk '{print $1}')"
+GLOBALS_SHA="$(sha256sum generated/input/ds2-globals.bin | awk '{print $1}')"
+PE_TABLES_SHA="$(sha256sum android/game/pe_tables.inc | awk '{print $1}')"
 cat > "$STAGE/build-input-bundle.json" <<EOF
 {
-  "format": 1,
+  "format": 2,
   "project": "Snap888/DeadSpace2-PC2ARM64",
   "source_branch": "$BRANCH",
   "source_commit": "$(git rev-parse HEAD)",
@@ -153,6 +158,11 @@ cat > "$STAGE/build-input-bundle.json" <<EOF
   "game_executable_included": false,
   "game_assets_included": false,
   "generated_modules": ["deadspace2"],
+  "generated_report_sha256": "$REPORT_SHA",
+  "modules_sha256": "$MODULES_SHA",
+  "dispatch_sha256": "$DISPATCH_SHA",
+  "globals_sha256": "$GLOBALS_SHA",
+  "pe_tables_sha256": "$PE_TABLES_SHA",
   "contents": ["generated/", "android/game/pe_tables.inc"]
 }
 EOF
