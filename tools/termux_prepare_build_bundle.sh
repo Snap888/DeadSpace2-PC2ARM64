@@ -83,9 +83,17 @@ echo "SHA-256 allowlist check: DISABLED"
 
 mkdir -p inputs/game analysis/catalog generated
 cp "$EXE" inputs/game/deadspace2.exe
-LIFTER="$ROOT/ext/x86-recomp-lifter/reference/pcrecomp/tools"
-DISASM="$LIFTER/disasm/disasm32.py"
-[[ -f "$DISASM" ]] || { echo "Missing pcrecomp disassembler: $DISASM" >&2; exit 4; }
+# The game repository carries x86-recomp-lifter, while its pcrecomp reference
+# checkout is a separate upstream dependency. Bootstrap it when absent.
+PCRECOMP="$ROOT/ext/x86-recomp-lifter/reference/pcrecomp"
+DISASM="$PCRECOMP/tools/disasm/disasm32.py"
+if [[ ! -f "$DISASM" ]]; then
+  mkdir -p "$(dirname "$PCRECOMP")"
+  echo "pcrecomp reference checkout is missing; fetching android-port-fixes..."
+  git clone --depth 1 --branch android-port-fixes \
+    https://github.com/Plastiquewind/pcrecomp.git "$PCRECOMP"
+fi
+[[ -f "$DISASM" ]] || { echo "pcrecomp disassembler is still missing: $DISASM" >&2; exit 4; }
 
 echo "[1/5] Disassembling the verified executable to create the function catalog..."
 python "$DISASM" inputs/game/deadspace2.exe -o analysis/catalog/functions.json
