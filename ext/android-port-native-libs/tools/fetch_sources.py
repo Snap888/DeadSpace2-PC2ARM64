@@ -72,7 +72,17 @@ def fetch_git(name, pin):
     git("fetch", "-q", "--depth", "1", pin["url"], pin["commit"], cwd=tree)
     git("checkout", "-q", "FETCH_HEAD", cwd=tree)
     if pin.get("submodules"):
-        git("submodule", "update", "-q", "--init", "--depth", "1", cwd=tree)
+        # DXVK has header-only gitlinks used by the Android ABI bridge.
+        # Recursively initialise and verify them before starting expensive builds.
+        git("submodule", "sync", "--recursive", cwd=tree)
+        git("submodule", "update", "-q", "--init", "--force", "--depth", "1", "--recursive", cwd=tree)
+        if name == "dxvk":
+            required = tree / "include/native/directx/d3d9.h"
+            if not required.is_file():
+                git("submodule", "update", "--init", "--force", "--depth", "1", "--", "include/native/directx", cwd=tree)
+            if not required.is_file():
+                status = subprocess.run(["git", "submodule", "status", "--recursive"], cwd=tree, capture_output=True, text=True)
+                raise SystemExit("DXVK DirectX headers missing: include/native/directx/d3d9.h\n" + status.stdout + status.stderr)
     if head(tree) != pin["commit"]:
         raise SystemExit(f"{name}: checked out {head(tree)}, expected {pin['commit']}")
     resolve_symlinks(tree)
