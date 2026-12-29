@@ -37,6 +37,10 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
 
     void padLook(float dx, float dy) { nativePointer(dx, dy, true); }
 
+    String uiText(String russian, String english) {
+        return launch != null && "ru".equals(launch.language()) ? russian : english;
+    }
+
     private SurfaceView surfaceView;
     private boolean started;
 
@@ -58,7 +62,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         boolean original = getIntent().getBooleanExtra(GameFiles.ORIGINAL, false);
         java.io.File source = GameFiles.find(this, original);
         if (source == null) {
-            android.widget.Toast.makeText(this, "请先准备 6 个 DAT 文件及 movies/en 目录", android.widget.Toast.LENGTH_LONG).show();
+            android.widget.Toast.makeText(this, uiText("Сначала выберите папку игры с шестью DAT-файлами и каталогом movies/en.", "Select the game folder containing the six DAT files and the movies/en directory."), android.widget.Toast.LENGTH_LONG).show();
             finish();
             return;
         }
