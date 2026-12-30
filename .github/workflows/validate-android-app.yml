@@ -83,5 +83,5 @@ jobs:
           mapfile -t SOURCES < <(find android/app/src build/launcher-validation/src -type f -name '*.java' | sort)
           test "${#SOURCES[@]}" -gt 0
           javac --release 8 -encoding UTF-8 \
-            -cp "$ANDROID_HOME/platforms/android-37/android.jar" \
+            -cp "$ANDROID_HOME/platforms/android-37.0/android.jar" \
             -d build/java-classes "${SOURCES[@]}"
