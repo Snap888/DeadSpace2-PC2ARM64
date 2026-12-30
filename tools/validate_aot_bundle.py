@@ -39,8 +39,6 @@ def main() -> int:
         "format": 2,
         "project": "Snap888/DeadSpace2-PC2ARM64",
         "game_executable_sha256": module.get("sha256"),
-        "disassembler_patch": "ds2-low-memory-v2-bounded-capstone",
-        "capstone_version": "5.0.7",
         "game_executable_included": False,
         "game_assets_included": False,
     }
@@ -49,8 +47,16 @@ def main() -> int:
             fail(f"manifest field {key!r} is {bundle.get(key)!r}, expected {value!r}")
     if not re.fullmatch(r"[0-9a-f]{40}", str(bundle.get("source_commit", ""))):
         fail("source_commit is missing or is not a full Git commit hash")
-    if "deadspace2" not in bundle.get("generated_modules", []):
+    # The pack-only Termux fast_aot.sh intentionally records hashes and source
+    # commit but does not repeat analysis-tool provenance. Older full-generation
+    # bundles include these optional fields; when present, validate them strictly.
+    generated_modules = bundle.get("generated_modules")
+    if generated_modules is not None and "deadspace2" not in generated_modules:
         fail("deadspace2 is not listed in generated_modules")
+    if "disassembler_patch" in bundle and bundle["disassembler_patch"] != "ds2-low-memory-v2-bounded-capstone":
+        fail("unsupported disassembler_patch")
+    if "capstone_version" in bundle and bundle["capstone_version"] != "5.0.7":
+        fail("unsupported capstone_version")
 
     generated = ROOT / "generated"
     report = generated / "deadspace2/report.json"
@@ -112,7 +118,8 @@ def main() -> int:
     print(f"  Functions: {report_data.get('functions', 'unknown')}")
     print(f"  PE globals: {globals_file.stat().st_size:,} bytes")
     print(f"  PE tables: {pe_tables.stat().st_size:,} bytes")
-    print(f"  Disassembler: {bundle['disassembler_patch']} / Capstone {bundle['capstone_version']}")
+    print(f"  Disassembler: {bundle.get('disassembler_patch', 'not recorded by pack-only bundler')} / "
+          f"Capstone {bundle.get('capstone_version', 'not recorded by pack-only bundler')}")
     print(f"  Source commit: {bundle['source_commit']}")
     return 0
 
