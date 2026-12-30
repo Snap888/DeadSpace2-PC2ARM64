@@ -82,17 +82,17 @@ else:
     include = '#include "functions.h"'
     if source.count(include) != 1:
         raise SystemExit(f"Lua continuation patch: expected one functions.h include, found {source.count(include)}")
-    source = source.replace(include, '#include <setjmp.h>\\n' + include + '\\n' + header, 1)
+    source = source.replace(include, '#include <setjmp.h>\n' + include + '\n' + header, 1)
 
     # Match stable guest instruction-address comments, not the lifter's C expression spelling.
     source = replace_once(source,
-        r'^[ \\t]*[^\\r\\n]*?/\\*\\s*0x013ED523:\\s*call\\s+0x143b5b4\\s*\\*/[ \\t]*\\r?$',
+        r'^[ \t]*[^\r\n]*?/\*\s*0x013ED523:\s*call\s+0x143b5b4\s*\*/[ \t]*\r?$',
         saved_code, "guest call 0x013ED523")
     source = replace_once(source,
-        r'^[ \\t]*[^\\r\\n]*?/\\*\\s*0x013ED537:\\s*call\\s+dword ptr\\s*\\[ebp\\s*\\+\\s*0xc\\]\\s*\\*/[ \\t]*\\r?$',
+        r'^[ \t]*[^\r\n]*?/\*\s*0x013ED537:\s*call\s+dword ptr\s*\[ebp\s*\+\s*0xc\]\s*\*/[ \t]*\r?$',
         icall_code, "guest indirect call 0x013ED537")
     source = replace_once(source,
-        r'^[ \\t]*[^\\r\\n]*?/\\*\\s*0x013ED4DB:\\s*call\\s+0x143b500\\s*\\*/[ \\t]*\\r?$',
+        r'^[ \t]*[^\r\n]*?/\*\s*0x013ED4DB:\s*call\s+0x143b500\s*\*/[ \t]*\r?$',
         jump_code, "guest longjmp call 0x013ED4DB")
     path.write_bytes(source.encode("utf8"))
     print("Lua continuation installed using guest instruction-address markers")
