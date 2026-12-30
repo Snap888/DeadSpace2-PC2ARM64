@@ -3,9 +3,27 @@ from pathlib import Path
 import sys
 
 root = Path(sys.argv[1]) / "deadspace2"
-unit = root / "functions_0414.c"
-text = unit.read_text(encoding="utf8")
-anchor = "    edi = POP32_VAL(esp); /* 0x00AA0CA7: pop edi */"
+# AOT translation-unit numbering can change when the bundle is regenerated.
+# Resolve the lifted function by symbol and instruction address instead of a stale index.
+import re
+candidates = []
+for candidate in root.glob("functions_*.c"):
+    source = candidate.read_text(encoding="utf8")
+    if "void sub_00AA09E0(void)" in source and "0x00AA0CA7" in source:
+        candidates.append((candidate, source))
+if len(candidates) != 1:
+    raise ValueError(
+        "DS2 front-end ABI discovery failed: expected one sub_00AA09E0 unit "
+        f"containing 0x00AA0CA7, found {len(candidates)}"
+    )
+unit, text = candidates[0]
+match = re.search(
+    r"^[ \\t]*edi\\s*=\\s*POP32_VAL\\(esp\\);[^\\n]*0x00AA0CA7[^\\n]*$",
+    text, re.MULTILINE
+)
+if match is None:
+    raise ValueError("DS2 front-end ABI changed: pop-EDI instruction 0x00AA0CA7 not found")
+anchor = match.group(0)
 insertion = """    /* DS2 Android: original AddEpisode copies all five strings. */
     {
         extern int ds2_episode_args(uint32_t *args);
@@ -27,12 +45,16 @@ insertion = """    /* DS2 Android: original AddEpisode copies all five strings. 
         }
     }
 """
-if (text.count(anchor) != 1 or "void sub_00AA09E0(void)" not in text
-        or "void sub_00A93520(void);" not in (root / "functions.h").read_text(encoding="utf8")):
-    raise ValueError("review DS2 front-end and episode registration ABI")
+if text.count(anchor) != 1:
+    raise ValueError("DS2 front-end ABI changed: registration anchor is not unique")
 if insertion + anchor not in text:
     if "ds2_episode_args" in text:
         raise ValueError("unexpected previous DS2 episode registration")
+    insertion = insertion.replace(
+        "        extern void ds2_episode_done(uint32_t *args, uint32_t count);",
+        "        extern void ds2_episode_done(uint32_t *args, uint32_t count);\\n"
+        "        extern void sub_00A93520(void);"
+    )
     unit.write_bytes(text.replace(anchor, insertion + anchor).encode("utf8"))
 # Only FE66 and the opening logo. Keep the original movie player's cleanup path.
 for number, address, first, code in [
