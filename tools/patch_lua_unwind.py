@@ -17,7 +17,11 @@ def marker_count(source, pattern):
 # Module numbers can change when the AOT packer changes its partitioning.
 # The TLS scope and the longjmp site must, however, remain in one C unit.
 candidates = []
-for candidate in sorted(generated.glob("functions_*.c")):
+source_dir = generated / "deadspace2"
+if not source_dir.is_dir():
+    raise SystemExit(f"Lua continuation patch: generated source directory not found: {source_dir}")
+
+for candidate in sorted(source_dir.glob("functions_*.c")):
     text = candidate.read_text(encoding="utf8")
     if all(marker_count(text, pattern) for pattern in MARKERS.values()):
         candidates.append(candidate)
