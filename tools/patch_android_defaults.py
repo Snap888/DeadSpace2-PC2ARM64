@@ -86,6 +86,9 @@ def patch_all(matches):
                             continue
                         if numeric == key_value:
                             key_pushes.append((offset, candidate.rstrip()))
+                            break
+                    if key_pushes:
+                        break
                 if len(key_pushes) != 1:
                     nearby = "\\n".join(
                         f"{index + n + 2}: {row.rstrip()}"
