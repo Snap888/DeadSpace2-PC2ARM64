@@ -45,6 +45,11 @@ def main() -> None:
         assert "PUSH32(esp, 1280); /* Android fallback at 00A3337D:" in a
         assert "PUSH32(esp, 720); /* Android fallback at 00A33392:" in a
         assert "PUSH32(esp, eax); /* 0x00A339D5:" in a
+        # Accept equivalent hexadecimal formatting with omitted leading zeroes.
+        a = a.replace("0x01AACB40u", "0x1AACB40u")
+        first.write_text(a, encoding="utf8")
+        assert run(root).returncode == 0, "key matching must be numeric and idempotent"
+        a = first.read_text(encoding="utf8")
         assert "PUSH32(esp, 1); /* Android fallback at 010B4E04:" in b
         assert "PUSH32(esp, eax); /* 0x010975A5:" in b
         assert run(root).returncode == 0, "patch must be idempotent"
