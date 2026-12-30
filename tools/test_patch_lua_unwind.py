@@ -26,8 +26,9 @@ def run(generated):
 def main():
     with tempfile.TemporaryDirectory(prefix="ds2-lua-patch-") as temporary:
         generated = Path(temporary) / "deadspace2"
-        generated.mkdir(parents=True)
-        target = generated / "functions_0042.c"
+        source_dir = generated / "deadspace2"
+        source_dir.mkdir(parents=True)
+        target = source_dir / "functions_0042.c"
         target.write_bytes(FIXTURE.replace("\n", "\r\n").encode("utf8"))
         first = run(generated)
         assert first.returncode == 0, first.stdout
