@@ -114,11 +114,10 @@ jobs:
           "$bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
       - name: Restore generated AOT inputs from Termux archive
-        if: github.event_name == 'workflow_dispatch'
         shell: pwsh
         env:
-          BUNDLE_URL: ${{ inputs.bundle_url }}
-          BUNDLE_SHA256: ${{ inputs.bundle_sha256 }}
+          BUNDLE_URL: ${{ inputs.bundle_url || 'https://github.com/Snap888/demons-souls-recomp/releases/download/Re/ds2-aot-inputs.tar.gz' }}
+          BUNDLE_SHA256: ${{ inputs.bundle_sha256 || 'be4fcebc1fa7bf66bb02f1d9aa6dd47a1c053f14aae94025aaff3369a2337619' }}
         run: |
           if ($env:BUNDLE_URL -notmatch '^https://') { throw "bundle_url must be HTTPS" }
           # Accept both a bare digest and common sha256:<digest> notation.
