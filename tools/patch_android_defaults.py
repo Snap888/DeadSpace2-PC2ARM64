@@ -5,65 +5,92 @@ import sys
 
 root = Path(sys.argv[1]) / "deadspace2"
 updates = [
-    ("0034", "00434CB3", "1280", "01AACB40", 1),
-    ("0034", "00434CC4", "720", "01AACB30", 1),
-    ("0076", "00434CB3", "1280", "01AACB40", 3),
-    ("0076", "00434CC4", "720", "01AACB30", 3),
-    ("0549", "010B4E04", "1", "01B75D64", 1),
+    ("00434CB3", "1280", "01AACB40", 4),
+    ("00434CC4", "720", "01AACB30", 4),
+    ("010B4E04", "1", "01B75D64", 1),
 ]
+MARKER = re.compile(
+    r"/\\*\\s*(?:0x(?P<address>[0-9A-F]{8}):|Android fallback at (?P<patched>[0-9A-F]{8}):)",
+    re.IGNORECASE,
+)
+PUSH = re.compile(r"(PUSH32\\(esp,\\s*)([^)]+)(\\);)")
 
 
-def patch_unit(path: Path, address: str, value: str, key: str, expected: int) -> None:
-    # newline="" keeps the generated file's original LF/CRLF convention.
-    with path.open("r", encoding="utf8", newline="") as stream:
-        source = stream.read()
-    lines = source.splitlines(keepends=True)
-    matches = [i for i, line in enumerate(lines)
-               if re.search(rf"/\*\s*(?:0x{re.escape(address)}:|Android fallback at {re.escape(address)}:)", line, re.IGNORECASE)]
-    if len(matches) != expected:
-        # Generated recomp output can spell instruction annotations differently.
-        # Emit bounded context for the target guest address so format drift is diagnosable.
-        hits = [i for i, line in enumerate(lines)
-                if address.lower() in line.lower()]
-        context = "\\n".join(
-            f"{i + 1}: {lines[i].rstrip()}" for i in hits[:8]
-        ) or "<guest address not present in this translation unit>"
-        raise ValueError(
-            f"expected {expected} instruction marker(s) for {address} in {path}, "
-            f"found {len(matches)}; raw address hits={len(hits)}\\n{context}"
-        )
-
-    changed = False
-    for index in matches:
-        line = lines[index]
-        if "Android fallback at " in line:
-            continue
-        call = re.compile(r"(PUSH32\(esp,\s*)([^)]+)(\);)")
-        found = list(call.finditer(line))
-        if len(found) != 1:
-            raise ValueError(f"expected one PUSH32 on instruction {address} in {path}: {line.rstrip()}")
-        # Confirm the following stack push still references the expected settings key.
-        following = next((item for item in lines[index + 1:index + 4] if item.strip()), "")
-        if not re.search(rf"PUSH32\(esp,\s*0x{re.escape(key)}u\s*\)", following, re.IGNORECASE):
-            raise ValueError(f"settings key mismatch after instruction {address} in {path}")
-        match = found[0]
-        lines[index] = line[:match.start(2)] + value + line[match.end(2):]
-        lines[index] = lines[index].replace(
-            f"0x{address}:",
-            f"Android fallback at {address}:",
-            1,
-        )
-        changed = True
-
-    if changed:
-        with path.open("w", encoding="utf8", newline="") as stream:
-            stream.write("".join(lines))
+def read_units():
+    if not root.is_dir():
+        raise FileNotFoundError(f"generated module directory is missing: {root}")
+    units = sorted(root.glob("functions_*.c"))
+    if not units:
+        raise FileNotFoundError(f"no generated C translation units found in {root}")
+    return {path: path.read_text(encoding="utf8") for path in units}
 
 
-for unit, address, value, key, copies in updates:
-    file = root / f"functions_{unit}.c"
-    if not file.is_file():
-        raise FileNotFoundError(f"required generated translation unit is missing: {file}")
-    patch_unit(file, address, value, key, copies)
+def patch_all(units):
+    edits = {path: text.splitlines(keepends=True) for path, text in units.items()}
+    for address, value, key, expected in updates:
+        matches = []
+        raw_hits = []
+        for path, lines in edits.items():
+            for index, line in enumerate(lines):
+                if address.lower() in line.lower():
+                    raw_hits.append((path.name, index + 1, line.rstrip()))
+                marker = MARKER.search(line)
+                if marker and (marker.group("address") or marker.group("patched")).lower() == address.lower():
+                    matches.append((path, index, marker.group("patched") is not None))
+        if len(matches) != expected:
+            context = "\\n".join(
+                f"{name}:{line}: {source}" for name, line, source in raw_hits[:12]
+            ) or "<no raw address hits in any generated translation unit>"
+            raise ValueError(
+                f"expected {expected} marker(s) for {address} across generated C units, "
+                f"found {len(matches)}; raw address hits={len(raw_hits)}\\n{context}"
+            )
 
-print("Android settings fallbacks verified")
+        for path, index, already_patched in matches:
+            lines = edits[path]
+            line = lines[index]
+            calls = list(PUSH.finditer(line))
+            if len(calls) != 1:
+                raise ValueError(
+                    f"expected one PUSH32 on {path.name}:{index + 1} for {address}: {line.rstrip()}"
+                )
+            following = next(
+                (item for item in lines[index + 1:index + 5] if item.strip()), ""
+            )
+            if not re.search(
+                rf"PUSH32\\(esp,\\s*0x{re.escape(key)}u?\\s*\\)",
+                following,
+                re.IGNORECASE,
+            ):
+                raise ValueError(
+                    f"settings key mismatch after {address} in {path.name}:{index + 1}"
+                )
+            call = calls[0]
+            operand = call.group(2).strip()
+            if already_patched:
+                if operand != value:
+                    raise ValueError(
+                        f"stale Android fallback for {address} in {path.name}:{index + 1}: "
+                        f"expected {value}, found {operand}"
+                    )
+                continue
+            lines[index] = (
+                line[:call.start(2)] + value + line[call.end(2):]
+            ).replace(
+                f"0x{address}:", f"Android fallback at {address}:", 1
+            )
+
+    # Write only after every target and settings key has passed validation.
+    for path, lines in edits.items():
+        updated = "".join(lines)
+        if updated != units[path]:
+            path.write_text(updated, encoding="utf8", newline="")
+
+
+def main():
+    patch_all(read_units())
+    print("Android settings fallbacks verified across generated translation units")
+
+
+if __name__ == "__main__":
+    main()
