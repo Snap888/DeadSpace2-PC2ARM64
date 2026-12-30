@@ -1,33 +1,58 @@
-"""Register the optional episode at the end of the statically lifted front-end constructor."""
+"""Apply DS2-specific lifted-code patches using instruction addresses, not AOT file numbers."""
 from pathlib import Path
+import re
 import sys
 
-root = Path(sys.argv[1]) / "deadspace2"
-# AOT translation-unit numbering can change when the bundle is regenerated.
-# Resolve the lifted function by symbol and instruction address instead of a stale index.
-import re
-candidates = []
-for candidate in root.glob("functions_*.c"):
-    source = candidate.read_text(encoding="utf8")
-    if "void sub_00AA09E0(void)" in source and "0x00AA0CA7" in source:
-        candidates.append((candidate, source))
-if len(candidates) != 1:
-    raise ValueError(
-        "DS2 front-end ABI discovery failed: expected one sub_00AA09E0 unit "
-        f"containing 0x00AA0CA7, found {len(candidates)}"
-    )
-unit, text = candidates[0]
-match = re.search(
+generated = Path(sys.argv[1]).resolve()
+sources = sorted(generated.rglob("functions_*.c"))
+if not sources:
+    raise ValueError(f"No lifted C translation units found under {generated}")
+
+
+def locate_unique(needle: str, label: str):
+    hits = []
+    for path in sources:
+        text = path.read_text(encoding="utf8")
+        count = text.count(needle)
+        if count:
+            hits.append((path, text, count))
+    total = sum(item[2] for item in hits)
+    if total != 1:
+        sample = ", ".join(f"{p.relative_to(generated)}={n}" for p, _, n in hits[:8])
+        raise ValueError(f"{label}: expected one instruction anchor, found {total}; {sample}")
+    return hits[0][0], hits[0][1]
+
+
+def insert_before(needle: str, insertion: str, label: str):
+    if all(insertion in path.read_text(encoding="utf8") for path in sources):
+        return
+    path, text = locate_unique(needle, label)
+    if insertion in text:
+        return
+    path.write_text(text.replace(needle, insertion + needle, 1), encoding="utf8", newline="")
+
+
+# Register the optional episode immediately before the known POP EDI instruction.
+episode_re = re.compile(
     r"^[ \t]*edi\s*=\s*POP32_VAL\(esp\);[^\n]*0x00AA0CA7[^\n]*$",
-    text, re.MULTILINE
+    re.MULTILINE,
 )
-if match is None:
-    raise ValueError("DS2 front-end ABI changed: pop-EDI instruction 0x00AA0CA7 not found")
-anchor = match.group(0)
-insertion = """    /* DS2 Android: original AddEpisode copies all five strings. */
+episode_hits = []
+for path in sources:
+    text = path.read_text(encoding="utf8")
+    matches = list(episode_re.finditer(text))
+    episode_hits.extend((path, text, match.group(0)) for match in matches)
+if len(episode_hits) != 1:
+    raise ValueError(
+        "DS2 episode registration: expected one POP EDI anchor at 0x00AA0CA7, "
+        f"found {len(episode_hits)} across {len(sources)} lifted units"
+    )
+path, text, anchor = episode_hits[0]
+episode = """    /* DS2 Android: original AddEpisode copies all five strings. */
     {
         extern int ds2_episode_args(uint32_t *args);
         extern void ds2_episode_done(uint32_t *args, uint32_t count);
+        extern void sub_00A93520(void);
         uint32_t episode[5];
         if (MEM32(esi + 0x984) == 1 && ds2_episode_args(episode)) {
             PUSH32(esp, 0u);
@@ -45,20 +70,13 @@ insertion = """    /* DS2 Android: original AddEpisode copies all five strings. 
         }
     }
 """
-if text.count(anchor) != 1:
-    raise ValueError("DS2 front-end ABI changed: registration anchor is not unique")
-if insertion + anchor not in text:
-    if "ds2_episode_args" in text:
-        raise ValueError("unexpected previous DS2 episode registration")
-    insertion = insertion.replace(
-        "        extern void ds2_episode_done(uint32_t *args, uint32_t count);",
-        "        extern void ds2_episode_done(uint32_t *args, uint32_t count);\n"
-        "        extern void sub_00A93520(void);"
-    )
-    unit.write_bytes(text.replace(anchor, insertion + anchor).encode("utf8"))
-# Only FE66 and the opening logo. Keep the original movie player's cleanup path.
-for number, address, first, code in [
-    ("0281", "0071C500", "    PUSH32(esp, esi); /* 0x0071C500: push esi */", """    {
+if episode not in text:
+    text = text.replace(anchor, episode + anchor, 1)
+    path.write_text(text, encoding="utf8", newline="")
+
+# Only FE66 and the opening logo. Preserve the movie player's cleanup path.
+for address, first, code in [
+    ("0071C500", "    PUSH32(esp, esi); /* 0x0071C500: push esi */", """    {
         extern int ds2_skip_intro;
         if (ds2_skip_intro && SMEM32(esp + 4) == 0x46453636u) {
             eax = 0;
@@ -66,25 +84,20 @@ for number, address, first, code in [
         }
     }
 """),
-    ("0618", "013C5960", "    _flag_a = (uint32_t)(esp); _flag_b = (uint32_t)(0x10u);", """    {
+    ("013C5960", "    _flag_a = (uint32_t)(esp); _flag_b = (uint32_t)(0x10u);", """    {
         extern uint32_t ds2_intro_movie(uint32_t movie);
         SMEM32(esp + 4) = ds2_intro_movie(SMEM32(esp + 4));
     }
 """),
 ]:
-    target = root / f"functions_{number}.c"
-    text = target.read_text(encoding="utf8")
-    anchor = "L_" + address + ":" + chr(10)
-    if text.count(anchor + code + first) == 1:
-        continue
-    if text.count(anchor + first) != 1:
-        raise ValueError("review DS2 intro ABI " + address)
-    target.write_bytes(text.replace(anchor + first, anchor + code + first).encode("utf8"))
-# Keep fast direction changes in the current time slot. The original compare/add
-# still advances time and records every button edge, even on consecutive frames.
-controller = root / "functions_0303.c"
-text = controller.read_text(encoding="utf8")
-anchor = "    /* cmp edi, MEM32(eax + esi + 0x58) */ /* 0x0077E280: cmp edi, dword ptr [eax + esi + 0x58] */"
+    anchor = f"L_{address}:\n" + first
+    insert_before(anchor, f"L_{address}:\n" + code + first, f"DS2 intro patch {address}")
+
+# Preserve rapid direction changes in the current input-history time slot.
+controller_anchor = (
+    "    /* cmp edi, MEM32(eax + esi + 0x58) */ "
+    "/* 0x0077E280: cmp edi, dword ptr [eax + esi + 0x58] */"
+)
 history = """    {
         extern int ds2_fix_input_history;
         if (ds2_fix_input_history && ecx < 16u &&
@@ -92,9 +105,11 @@ history = """    {
             MEM32(eax + esi + 0x58) = edi;
     }
 """
-if history + anchor not in text:
-    if (text.count(anchor) != 1 or "ds2_fix_input_history" in text
-            or "0x0077E292: add dword ptr [ecx + esi], edx" not in text):
-        raise ValueError("review DS2 controller history layout")
-    controller.write_bytes(text.replace(anchor, history + anchor).encode("utf8"))
-print("DS2 episode, intro and input history settings verified")
+insert_before(controller_anchor, history + controller_anchor, "DS2 controller input-history patch")
+controller_path, controller_text = locate_unique(
+    "0x0077E292: add dword ptr [ecx + esi], edx", "DS2 controller history continuation"
+)
+print(
+    "DS2 lifted-code patches verified: "
+    f"{len(sources)} translation units; episode, intro and controller anchors resolved"
+)
