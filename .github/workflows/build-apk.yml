@@ -1,6 +1,16 @@
 name: Build Dead Space 2 Android APK
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/patch_android_defaults.py"
+      - "tools/test_patch_android_defaults.py"
+      - "ext/android-port-build/**"
+      - "ext/android-port-native-libs/**"
+      - "android/**"
+      - "generated/**"
+      - ".github/workflows/build-apk.yml"
   workflow_dispatch:
     inputs:
       version:
@@ -10,11 +20,13 @@ on:
         type: string
       bundle_url:
         description: HTTPS URL of ds2-aot-inputs.tar.gz uploaded from Termux
-        required: true
+        required: false
+        default: "https://github.com/Snap888/demons-souls-recomp/releases/download/Re/ds2-aot-inputs.tar.gz"
         type: string
       bundle_sha256:
         description: SHA-256 of the Termux archive
-        required: true
+        required: false
+        default: "be4fcebc1fa7bf66bb02f1d9aa6dd47a1c053f14aae94025aaff3369a2337619"
         type: string
 
 permissions:
