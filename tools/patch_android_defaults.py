@@ -1,25 +1,61 @@
-"""Apply default arguments to DS2 settings lookups, preserving any user values."""
+"""Apply Android defaults to generated DS2 settings pushes, preserving user values."""
 from pathlib import Path
+import re
 import sys
 
 root = Path(sys.argv[1]) / "deadspace2"
 updates = [
-    ("0034", "eax", "00434CB3", "1280", "01AACB40"),
-    ("0034", "ecx", "00434CC4", "720", "01AACB30"),
-    ("0076", "eax", "00434CB3", "1280", "01AACB40"),
-    ("0076", "ecx", "00434CC4", "720", "01AACB30"),
-    ("0549", "0", "010B4E04", "1", "01B75D64"),
+    ("0034", "00434CB3", "1280", "01AACB40", 1),
+    ("0034", "00434CC4", "720", "01AACB30", 1),
+    ("0076", "00434CB3", "1280", "01AACB40", 3),
+    ("0076", "00434CC4", "720", "01AACB30", 3),
+    ("0549", "010B4E04", "1", "01B75D64", 1),
 ]
-for unit, old, addr, value, key in updates:
+
+
+def patch_unit(path: Path, address: str, value: str, key: str, expected: int) -> None:
+    # newline="" keeps the generated file's original LF/CRLF convention.
+    with path.open("r", encoding="utf8", newline="") as stream:
+        source = stream.read()
+    lines = source.splitlines(keepends=True)
+    matches = [i for i, line in enumerate(lines)
+               if re.search(rf"/\\*\\s*0x{re.escape(address)}:", line, re.IGNORECASE)]
+    if len(matches) != expected:
+        raise ValueError(
+            f"expected {expected} instruction marker(s) for {address} in {path}, found {len(matches)}"
+        )
+
+    changed = False
+    for index in matches:
+        line = lines[index]
+        if "Android fallback at " in line:
+            continue
+        call = re.compile(r"(PUSH32\\(esp,\\s*)([^)]+)(\\);)")
+        found = list(call.finditer(line))
+        if len(found) != 1:
+            raise ValueError(f"expected one PUSH32 on instruction {address} in {path}: {line.rstrip()}")
+        # Confirm the following stack push still references the expected settings key.
+        following = next((item for item in lines[index + 1:index + 4] if item.strip()), "")
+        if not re.search(rf"PUSH32\\(esp,\\s*0x{re.escape(key)}u\\s*\\)", following, re.IGNORECASE):
+            raise ValueError(f"settings key mismatch after instruction {address} in {path}")
+        match = found[0]
+        lines[index] = line[:match.start(2)] + value + line[match.end(2):]
+        lines[index] = lines[index].replace(
+            f"0x{address}:",
+            f"Android fallback at {address}:",
+            1,
+        )
+        changed = True
+
+    if changed:
+        with path.open("w", encoding="utf8", newline="") as stream:
+            stream.write("".join(lines))
+
+
+for unit, address, value, key, copies in updates:
     file = root / f"functions_{unit}.c"
-    source = file.read_text(encoding="utf8")
-    arg = f"PUSH32(esp, {old}); /* 0x{addr}: push {old} */"
-    new = f"PUSH32(esp, {value}); /* Android fallback at {addr} */"
-    expect = chr(10) + f"    PUSH32(esp, 0x{key}u);"
-    copies = 3 if unit == "0076" else 1
-    if source.count(new + expect) == copies:
-        continue
-    if source.count(arg + expect) != copies:
-        raise ValueError(f"review settings fallback {addr} in {file}")
-    file.write_bytes(source.replace(arg + expect, new + expect).encode())
+    if not file.is_file():
+        raise FileNotFoundError(f"required generated translation unit is missing: {file}")
+    patch_unit(file, address, value, key, copies)
+
 print("Android settings fallbacks verified")
