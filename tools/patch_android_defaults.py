@@ -58,6 +58,7 @@ def patch_all(matches):
     for path in candidate_paths:
         with path.open("r", encoding="utf8", newline="") as stream:
             lines = stream.readlines()
+        original = "".join(lines)
         for address, value, key, _ in updates:
             for target_path, index, already_patched in matches[address]:
                 if target_path != path:
@@ -93,11 +94,10 @@ def patch_all(matches):
                 ).replace(
                     f"0x{address}:", f"Android fallback at {address}:", 1
                 )
-        staged[path] = "".join(lines)
+        staged[path] = (original, "".join(lines))
 
     # Write only after every target and settings key has passed validation.
-    for path, updated in staged.items():
-        original = path.read_text(encoding="utf8")
+    for path, (original, updated) in staged.items():
         if updated != original:
             path.write_text(updated, encoding="utf8", newline="")
 
