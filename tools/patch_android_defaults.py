@@ -19,7 +19,7 @@ def patch_unit(path: Path, address: str, value: str, key: str, expected: int) ->
         source = stream.read()
     lines = source.splitlines(keepends=True)
     matches = [i for i, line in enumerate(lines)
-               if re.search(rf"/\\*\\s*0x{re.escape(address)}:", line, re.IGNORECASE)]
+               if re.search(rf"/\\*\\s*(?:0x{re.escape(address)}:|Android fallback at {re.escape(address)}:)", line, re.IGNORECASE)]
     if len(matches) != expected:
         raise ValueError(
             f"expected {expected} instruction marker(s) for {address} in {path}, found {len(matches)}"
