@@ -19,7 +19,7 @@ def patch_unit(path: Path, address: str, value: str, key: str, expected: int) ->
         source = stream.read()
     lines = source.splitlines(keepends=True)
     matches = [i for i, line in enumerate(lines)
-               if re.search(rf"/\\*\\s*(?:0x{re.escape(address)}:|Android fallback at {re.escape(address)}:)", line, re.IGNORECASE)]
+               if re.search(rf"/\*\s*(?:0x{re.escape(address)}:|Android fallback at {re.escape(address)}:)", line, re.IGNORECASE)]
     if len(matches) != expected:
         raise ValueError(
             f"expected {expected} instruction marker(s) for {address} in {path}, found {len(matches)}"
@@ -30,13 +30,13 @@ def patch_unit(path: Path, address: str, value: str, key: str, expected: int) ->
         line = lines[index]
         if "Android fallback at " in line:
             continue
-        call = re.compile(r"(PUSH32\\(esp,\\s*)([^)]+)(\\);)")
+        call = re.compile(r"(PUSH32\(esp,\s*)([^)]+)(\);)")
         found = list(call.finditer(line))
         if len(found) != 1:
             raise ValueError(f"expected one PUSH32 on instruction {address} in {path}: {line.rstrip()}")
         # Confirm the following stack push still references the expected settings key.
         following = next((item for item in lines[index + 1:index + 4] if item.strip()), "")
-        if not re.search(rf"PUSH32\\(esp,\\s*0x{re.escape(key)}u\\s*\\)", following, re.IGNORECASE):
+        if not re.search(rf"PUSH32\(esp,\s*0x{re.escape(key)}u\s*\)", following, re.IGNORECASE):
             raise ValueError(f"settings key mismatch after instruction {address} in {path}")
         match = found[0]
         lines[index] = line[:match.start(2)] + value + line[match.end(2):]
