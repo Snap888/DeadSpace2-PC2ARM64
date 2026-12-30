@@ -10,10 +10,10 @@ updates = [
     ("010B4E04", "1", "01B75D64", 1),
 ]
 MARKER = re.compile(
-    r"/\\*\\s*(?:0x(?P<address>[0-9A-F]{8}):|Android fallback at (?P<patched>[0-9A-F]{8}):)",
+    r"/\*\s*(?:0x(?P<address>[0-9A-F]{8}):|Android fallback at (?P<patched>[0-9A-F]{8}):)",
     re.IGNORECASE,
 )
-PUSH = re.compile(r"(PUSH32\\(esp,\\s*)([^)]+)(\\);)")
+PUSH = re.compile(r"(PUSH32\(esp,\s*)([^)]+)(\);)")
 
 
 def read_units():
@@ -38,12 +38,12 @@ def patch_all(units):
                 if marker and (marker.group("address") or marker.group("patched")).lower() == address.lower():
                     matches.append((path, index, marker.group("patched") is not None))
         if len(matches) != expected:
-            context = "\\n".join(
+            context = "\n".join(
                 f"{name}:{line}: {source}" for name, line, source in raw_hits[:12]
             ) or "<no raw address hits in any generated translation unit>"
             raise ValueError(
                 f"expected {expected} marker(s) for {address} across generated C units, "
-                f"found {len(matches)}; raw address hits={len(raw_hits)}\\n{context}"
+                f"found {len(matches)}; raw address hits={len(raw_hits)}\n{context}"
             )
 
         for path, index, already_patched in matches:
@@ -58,7 +58,7 @@ def patch_all(units):
                 (item for item in lines[index + 1:index + 5] if item.strip()), ""
             )
             if not re.search(
-                rf"PUSH32\\(esp,\\s*0x{re.escape(key)}u?\\s*\\)",
+                rf"PUSH32\(esp,\s*0x{re.escape(key)}u?\s*\)",
                 following,
                 re.IGNORECASE,
             ):
