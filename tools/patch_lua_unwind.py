@@ -89,7 +89,7 @@ else:
     source = replace_once(
         source,
         r'^[ \t]*[^\r\n]*?/\*\s*0x013ED523:\s*call\s+0x143b5b4\s*\*/[ \t]*$',
-        lambda_match if False else saved_code,
+        saved_code,
         "guest call 0x013ED523",
     )
     source = replace_once(
