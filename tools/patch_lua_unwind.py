@@ -5,13 +5,32 @@ import sys
 
 root = Path(__file__).resolve().parents[1]
 generated = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "generated"
-paths = [f for f in (generated / "deadspace2").glob("functions_*.c")
-         if f.name == "functions_0629.c"]
-if len(paths) != 1:
-    raise SystemExit(f"expected one protected-call unit functions_0629.c, found {len(paths)}")
-path = paths[0]
-source = path.read_text(encoding="utf8")
+MARKERS = {
+    "guest call 0x013ED523": r"^[ \t]*[^\r\n]*?/\*\s*0x013ED523\b[^\r\n]*?\*/[ \t]*\r?$",
+    "guest indirect call 0x013ED537": r"^[ \t]*[^\r\n]*?/\*\s*0x013ED537\b[^\r\n]*?\*/[ \t]*\r?$",
+    "guest longjmp call 0x013ED4DB": r"^[ \t]*[^\r\n]*?/\*\s*0x013ED4DB\b[^\r\n]*?\*/[ \t]*\r?$",
+}
 
+def marker_count(source, pattern):
+    return len(list(re.finditer(pattern, source, re.MULTILINE | re.IGNORECASE)))
+
+# Module numbers can change when the AOT packer changes its partitioning.
+# The TLS scope and the longjmp site must, however, remain in one C unit.
+candidates = []
+for candidate in sorted(generated.glob("functions_*.c")):
+    text = candidate.read_text(encoding="utf8")
+    if all(marker_count(text, pattern) for pattern in MARKERS.values()):
+        candidates.append(candidate)
+
+if len(candidates) != 1:
+    found = ", ".join(path.name for path in candidates) or "none"
+    raise SystemExit(
+        "Lua continuation patch: expected exactly one generated C unit containing "
+        f"all three guest markers, found {len(candidates)} ({found})"
+    )
+
+path = candidates[0]
+source = path.read_text(encoding="utf8")
 header = r"""
 /* DS2 Lua has a single guest _setjmp3/longjmp pair. The x86 CRT already
  * restores nonvolatile guest registers and ESP, but its jump to RECOMP_RETADDR
@@ -42,7 +61,6 @@ static void ds2_lua_report(uint32_t buf) {
              MEM32(buf + 0x40), state, msg);
 }
 """
-
 saved_code = r"""
     /* DS2_LUA_SCOPE_BEGIN: protected Lua call continuation */
     struct ds2_lua_scope scope = { .prev = ds2_lua_top, .buf = ebp - 0x44u };
@@ -52,11 +70,9 @@ saved_code = r"""
         RECOMP_REGS_IN();
         ds2_lua_report(scope.buf);
     }"""
-
 icall_code = """
     /* DS2_LUA_SCOPE_END: normal return from protected Lua call */
     ds2_lua_top = scope.prev;"""
-
 jump_code = r"""
     /* DS2_LUA_LONGJMP: return through the native continuation */
     if (!ds2_lua_top || ds2_lua_top->buf != edx || !eax ||
@@ -73,26 +89,24 @@ def replace_once(text, pattern, replacement, label):
     match = matches[0]
     return text[:match.end()] + replacement + text[match.end():]
 
+required = ("DS2_LUA_SCOPE_BEGIN", "DS2_LUA_SCOPE_END", "DS2_LUA_LONGJMP")
 if "DS2_LUA_SCOPE_BEGIN" in source:
-    required = ("DS2_LUA_SCOPE_BEGIN", "DS2_LUA_SCOPE_END", "DS2_LUA_LONGJMP")
     if not all(marker in source for marker in required):
-        raise SystemExit("partial/stale Lua continuation patch; regenerate functions_0629.c")
-    print("Lua continuation already installed")
+        raise SystemExit("partial/stale Lua continuation patch; regenerate the affected generated C unit")
+    print(f"Lua continuation already installed in {path.name}")
 else:
     include = '#include "functions.h"'
     if source.count(include) != 1:
-        raise SystemExit(f"Lua continuation patch: expected one functions.h include, found {source.count(include)}")
+        raise SystemExit(
+            f"Lua continuation patch: expected one functions.h include in {path.name}, "
+            f"found {source.count(include)}"
+        )
     source = source.replace(include, '#include <setjmp.h>\n' + include + '\n' + header, 1)
-
-    # Match stable guest instruction-address comments, not the lifter's C expression spelling.
-    source = replace_once(source,
-        r'^[ \t]*[^\r\n]*?/\*\s*0x013ED523:\s*call\s+0x143b5b4\s*\*/[ \t]*\r?$',
-        saved_code, "guest call 0x013ED523")
-    source = replace_once(source,
-        r'^[ \t]*[^\r\n]*?/\*\s*0x013ED537:\s*call\s+dword ptr\s*\[ebp\s*\+\s*0xc\]\s*\*/[ \t]*\r?$',
-        icall_code, "guest indirect call 0x013ED537")
-    source = replace_once(source,
-        r'^[ \t]*[^\r\n]*?/\*\s*0x013ED4DB:\s*call\s+0x143b500\s*\*/[ \t]*\r?$',
-        jump_code, "guest longjmp call 0x013ED4DB")
+    for label, pattern, replacement in (
+        ("guest call 0x013ED523", MARKERS["guest call 0x013ED523"], saved_code),
+        ("guest indirect call 0x013ED537", MARKERS["guest indirect call 0x013ED537"], icall_code),
+        ("guest longjmp call 0x013ED4DB", MARKERS["guest longjmp call 0x013ED4DB"], jump_code),
+    ):
+        source = replace_once(source, pattern, replacement, label)
     path.write_bytes(source.encode("utf8"))
-    print("Lua continuation installed using guest instruction-address markers")
+    print(f"Lua continuation installed in {path.name}")
