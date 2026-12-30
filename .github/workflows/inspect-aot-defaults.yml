@@ -1,0 +1,65 @@
+name: Inspect DS2 AOT Android defaults
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_url:
+        description: HTTPS URL of ds2-aot-inputs.tar.gz
+        required: true
+        type: string
+      bundle_sha256:
+        description: SHA-256 of the AOT archive
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download and verify AOT archive
+        env:
+          BUNDLE_URL: \${{ inputs.bundle_url }}
+          BUNDLE_SHA256: \${{ inputs.bundle_sha256 }}
+        run: |
+          python - <<'PY'
+          import hashlib, os, pathlib, tarfile, urllib.request
+          url = os.environ["BUNDLE_URL"]
+          expected = os.environ["BUNDLE_SHA256"].strip().lower().removeprefix("sha256:")
+          if not url.startswith("https://"):
+              raise SystemExit("bundle_url must use HTTPS")
+          if len(expected) != 64 or any(c not in "0123456789abcdef" for c in expected):
+              raise SystemExit("bundle_sha256 must be 64 hexadecimal characters")
+          archive = pathlib.Path("ds2-aot-inputs.tar.gz")
+          urllib.request.urlretrieve(url, archive)
+          actual = hashlib.sha256(archive.read_bytes()).hexdigest()
+          if actual != expected:
+              raise SystemExit(f"AOT SHA-256 mismatch: expected {expected}, got {actual}")
+          root = pathlib.Path.cwd().resolve()
+          with tarfile.open(archive, "r:gz") as tf:
+              members = tf.getmembers()
+              for member in members:
+                  target = (root / member.name).resolve()
+                  if root not in target.parents and target != root:
+                      raise SystemExit("Unsafe archive path: " + member.name)
+                  if member.issym() or member.islnk() or member.isdev():
+                      raise SystemExit("Links/devices are not allowed: " + member.name)
+              tf.extractall(root, members=members)
+          if not pathlib.Path("generated/deadspace2").is_dir():
+              raise SystemExit("AOT archive does not contain generated/deadspace2")
+          print(f"Verified AOT archive: {archive.stat().st_size} bytes, sha256={actual}")
+          PY
+
+      - name: Inspect settings key references
+        run: python tools/inspect_android_defaults.py generated
