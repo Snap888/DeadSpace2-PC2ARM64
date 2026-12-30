@@ -18,7 +18,7 @@ if len(candidates) != 1:
     )
 unit, text = candidates[0]
 match = re.search(
-    r"^[ \\t]*edi\\s*=\\s*POP32_VAL\\(esp\\);[^\\n]*0x00AA0CA7[^\\n]*$",
+    r"^[ \t]*edi\s*=\s*POP32_VAL\(esp\);[^\n]*0x00AA0CA7[^\n]*$",
     text, re.MULTILINE
 )
 if match is None:
@@ -52,7 +52,7 @@ if insertion + anchor not in text:
         raise ValueError("unexpected previous DS2 episode registration")
     insertion = insertion.replace(
         "        extern void ds2_episode_done(uint32_t *args, uint32_t count);",
-        "        extern void ds2_episode_done(uint32_t *args, uint32_t count);\\n"
+        "        extern void ds2_episode_done(uint32_t *args, uint32_t count);\n"
         "        extern void sub_00A93520(void);"
     )
     unit.write_bytes(text.replace(anchor, insertion + anchor).encode("utf8"))
