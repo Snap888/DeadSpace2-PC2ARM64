@@ -40,16 +40,17 @@ INCLUDES = ['port', 'include', 'include/private', 'libs/vkd3d-shader', 'generate
 
 
 def sha(path):
-    data = Path(path).read_bytes()
-    # Git for Windows may materialize text files with CRLF even when the pinned
-    # source archive and manifest use LF. Hash the canonical LF representation
-    # so checkout configuration cannot invalidate otherwise identical sources.
-    # This is intentionally limited to CRLF -> LF; all other byte changes remain
-    # detectable by the pinned SHA-256 manifest.
-    # Canonicalize all conventional newline encodings. Some Windows-generated
-    # files contain bare CR as well as CRLF; normalize both before comparing
-    # against the LF-based source manifest. Binary files are not present here.
-    data = data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+    """Hash exact bytes; used for compiler, build tools, receipts and binary outputs."""
+    digest = hashlib.sha256()
+    with Path(path).open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1 << 20), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def source_sha(path):
+    """Hash text sources in canonical LF form to tolerate Windows checkout conversion."""
+    data = Path(path).read_bytes().replace(b'\r\n', b'\n').replace(b'\r', b'\n')
     return hashlib.sha256(data).hexdigest()
 
 
@@ -63,7 +64,7 @@ def main():
     parser.add_argument('--jobs', type=int, default=8)
     args = parser.parse_args()
     manifest = json.loads(MANIFEST.read_text(encoding='utf-8'))
-    files = {p.relative_to(ROOT).as_posix(): sha(p) for p in pinned_files()}
+    files = {p.relative_to(ROOT).as_posix(): source_sha(p) for p in pinned_files()}
     if args.pin:
         manifest['files'] = files
         MANIFEST.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8', newline='\n')
@@ -96,7 +97,7 @@ def main():
     subprocess.run([str(LLVM / 'llvm-ar.exe'), 'rcs', str(library), *[str(o) for o, _ in objects]], check=True)
     receipt = {'library': library.relative_to(ROOT).as_posix(), 'sha256': sha(library), 'version': manifest['version'],
                'tool_sha256': sha(__file__), 'manifest_sha256': sha(MANIFEST),
-               'headers': {p.relative_to(ROOT).as_posix(): sha(p) for p in sorted((VKD3D / 'include').glob('*.h'))},
+               'headers': {p.relative_to(ROOT).as_posix(): source_sha(p) for p in sorted((VKD3D / 'include').glob('*.h'))},
                'licenses': ['reference/vkd3d/COPYING', 'reference/vkd3d/AUTHORS'],
                'compiler_sha256': compiler, 'flags': FLAGS, 'sources': SOURCES, 'license': manifest['license'],
                'cached_objects': sum(cached for _, cached in objects)}
