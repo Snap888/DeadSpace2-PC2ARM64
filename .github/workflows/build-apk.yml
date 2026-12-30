@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "tools/patch_android_defaults.py"
+      - "tools/patch_android_severed.py"
       - "tools/test_patch_android_defaults.py"
       - "ext/android-port-build/**"
       - "ext/android-port-native-libs/**"
