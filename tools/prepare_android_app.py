@@ -106,7 +106,7 @@ def integrate_game_activity(source: str) -> str:
 """,
         """        if (source == null) {
             launch.failed(uiText("Не найдены шесть обязательных DAT-файлов и каталог movies/en.", "The six required DAT files and movies/en folder were not found."));
-            android.widget.Toast.makeText(this, "请先准备 6 个 DAT 文件及 movies/en 目录", android.widget.Toast.LENGTH_LONG).show();
+            android.widget.Toast.makeText(this, uiText("Подготовьте шесть DAT-файлов и каталог movies/en.", "Prepare the six DAT files and the movies/en folder."), android.widget.Toast.LENGTH_LONG).show();
             finish();
             return;
         }
