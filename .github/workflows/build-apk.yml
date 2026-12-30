@@ -67,7 +67,7 @@ jobs:
           $licenseAnswers = 1..100 | ForEach-Object { "y" }
           $licenseAnswers | & $manager "--sdk_root=$sdk" --licenses
           if ($LASTEXITCODE -ne 0) { throw "Android SDK license acceptance failed" }
-          & $manager "--sdk_root=$sdk" "platform-tools" "platforms;android-37" "build-tools;36.0.0" "ndk;27.2.12479018"
+          & $manager "--sdk_root=$sdk" "platform-tools" "platforms;android-37.0" "build-tools;36.0.0" "ndk;27.2.12479018"
           if ($LASTEXITCODE -ne 0) { throw "Android SDK package installation failed" }
 
       - name: Install Python build dependencies
