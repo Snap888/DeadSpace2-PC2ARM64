@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression tests for patch_android_defaults.py."""
+"""Regression tests for the AOT-wide Android defaults patcher."""
 from pathlib import Path
 import subprocess
 import sys
@@ -12,7 +12,7 @@ def run(root: Path) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, str(SCRIPT), str(root)], text=True, capture_output=True)
 
 
-def write_unit(root: Path, name: str, rows: list[tuple[str, str, str, int]]) -> None:
+def write_unit(root: Path, name: str, rows: list[tuple[str, str, str, int]]) -> Path:
     target = root / "deadspace2"
     target.mkdir(parents=True, exist_ok=True)
     chunks = []
@@ -20,33 +20,49 @@ def write_unit(root: Path, name: str, rows: list[tuple[str, str, str, int]]) -> 
         for _ in range(copies):
             chunks.append(f"    PUSH32(esp, {operand}); /* 0x{address}: push {operand} */\n")
             chunks.append(f"    PUSH32(esp, 0x{key}u);\n")
-    (target / f"functions_{name}.c").write_text("".join(chunks), encoding="utf8")
+    path = target / f"functions_{name}.c"
+    path.write_text("".join(chunks), encoding="utf8")
+    return path
 
 
 def main() -> None:
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
-        write_unit(root, "0034", [
+        first = write_unit(root, "0034", [
             ("00434CB3", "eax", "01AACB40", 1),
             ("00434CC4", "ecx", "01AACB30", 1),
         ])
-        write_unit(root, "0076", [
-            ("00434CB3", "eax", "01AACB40", 3),
-            ("00434CC4", "ecx", "01AACB30", 3),
+        second = write_unit(root, "0076", [
+            ("00434CB3", "ebx", "01AACB40", 3),
+            ("00434CC4", "edx", "01AACB30", 3),
         ])
-        write_unit(root, "0549", [("010B4E04", "0", "01B75D64", 1)])
-        first = run(root)
-        assert first.returncode == 0, first.stdout + first.stderr
-        content = (root / "deadspace2/functions_0034.c").read_text()
-        assert "PUSH32(esp, 1280); /* Android fallback at 00434CB3:" in content
-        assert "PUSH32(esp, 720); /* Android fallback at 00434CC4:" in content
+        third = write_unit(root, "0549", [("010B4E04", "0", "01B75D64", 1)])
+
+        result = run(root)
+        assert result.returncode == 0, result.stdout + result.stderr
+        for path in (first, second):
+            content = path.read_text(encoding="utf8")
+            assert "PUSH32(esp, 1280); /* Android fallback at 00434CB3:" in content
+            assert "PUSH32(esp, 720); /* Android fallback at 00434CC4:" in content
+        assert "PUSH32(esp, 1); /* Android fallback at 010B4E04:" in third.read_text(encoding="utf8")
         assert run(root).returncode == 0, "patch must be idempotent"
 
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
-        write_unit(root, "0034", [("00434CB3", "eax", "DEADBEEF", 1)])
+        path = write_unit(root, "0034", [
+            ("00434CB3", "eax", "DEADBEEF", 1),
+        ])
+        before = path.read_bytes()
         result = run(root)
         assert result.returncode != 0, "wrong settings key must fail closed"
+        assert path.read_bytes() == before, "failed validation must not partially modify files"
+
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+        write_unit(root, "0034", [("00434CB3", "eax", "01AACB40", 1)])
+        result = run(root)
+        assert result.returncode != 0
+        assert "across generated C units" in result.stderr
 
     print("patch_android_defaults regression tests passed")
 
