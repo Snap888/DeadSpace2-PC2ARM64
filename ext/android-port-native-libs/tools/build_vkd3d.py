@@ -97,7 +97,7 @@ def main():
     subprocess.run([str(LLVM / 'llvm-ar.exe'), 'rcs', str(library), *[str(o) for o, _ in objects]], check=True)
     receipt = {'library': library.relative_to(ROOT).as_posix(), 'sha256': sha(library), 'version': manifest['version'],
                'tool_sha256': sha(__file__), 'manifest_sha256': sha(MANIFEST),
-               'headers': {p.relative_to(ROOT).as_posix(): source_sha(p) for p in sorted((VKD3D / 'include').glob('*.h'))},
+               'headers': {p.relative_to(ROOT).as_posix(): sha(p) for p in sorted((VKD3D / 'include').glob('*.h'))},
                'licenses': ['reference/vkd3d/COPYING', 'reference/vkd3d/AUTHORS'],
                'compiler_sha256': compiler, 'flags': FLAGS, 'sources': SOURCES, 'license': manifest['license'],
                'cached_objects': sum(cached for _, cached in objects)}
