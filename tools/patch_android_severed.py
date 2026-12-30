@@ -24,11 +24,12 @@ def locate_unique(needle: str, label: str):
 
 
 def insert_before(needle: str, insertion: str, label: str):
-    if all(insertion in path.read_text(encoding="utf8") for path in sources):
+    existing = sum(path.read_text(encoding="utf8").count(insertion) for path in sources)
+    if existing == 1:
         return
+    if existing > 1:
+        raise ValueError(f"{label}: duplicate patched instruction block ({existing})")
     path, text = locate_unique(needle, label)
-    if insertion in text:
-        return
     path.write_text(text.replace(needle, insertion + needle, 1), encoding="utf8", newline="")
 
 
