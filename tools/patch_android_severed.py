@@ -91,7 +91,21 @@ for address, first, code in [
 """),
 ]:
     anchor = f"L_{address}:\n" + first
-    insert_before(anchor, code, f"DS2 intro patch {address}")
+    patched = f"L_{address}:\n" + code + first
+    hits = []
+    for source_path in sources:
+        source_text = source_path.read_text(encoding="utf8")
+        if patched in source_text:
+            continue
+        count = source_text.count(anchor)
+        if count:
+            hits.append((source_path, source_text, count))
+    total = sum(item[2] for item in hits)
+    if total != 1:
+        sample = ", ".join(f"{p.relative_to(generated)}={n}" for p, _, n in hits[:8])
+        raise ValueError(f"DS2 intro patch {address}: expected one anchor, found {total}; {sample}")
+    source_path, source_text, _ = hits[0]
+    source_path.write_text(source_text.replace(anchor, patched, 1), encoding="utf8", newline="")
 
 # Preserve rapid direction changes in the current input-history time slot.
 controller_anchor = (
