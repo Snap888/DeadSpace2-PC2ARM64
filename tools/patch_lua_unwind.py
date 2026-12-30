@@ -8,9 +8,10 @@ generated = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "generated"
 paths = [f for f in (generated / "deadspace2").glob("functions_*.c")
          if f.name == "functions_0629.c"]
 if len(paths) != 1:
-    raise SystemExit("review protected call unit after lift")
+    raise SystemExit(f"expected one protected-call unit functions_0629.c, found {len(paths)}")
 path = paths[0]
 source = path.read_text(encoding="utf8")
+
 header = r"""
 /* DS2 Lua has a single guest _setjmp3/longjmp pair. The x86 CRT already
  * restores nonvolatile guest registers and ESP, but its jump to RECOMP_RETADDR
@@ -41,36 +42,67 @@ static void ds2_lua_report(uint32_t buf) {
              MEM32(buf + 0x40), state, msg);
 }
 """
-saved = "    RECOMP_CALL(sub_0143B5B4); /* 0x013ED523: call 0x143b5b4 */"
-icall = "    RECOMP_ICALL(MEM32(ebp + 0xC)); /* 0x013ED537: call dword ptr [ebp + 0xc] */"
-jump = "    RECOMP_CALL(sub_0143B500); /* 0x013ED4DB: call 0x143b500 */"
-edits = [
-    ('#include "functions.h"', '#include <setjmp.h>\n#include "functions.h"\n'+header),
-    (saved, saved + r"""
+
+saved_code = r"""
+    /* DS2_LUA_SCOPE_BEGIN: protected Lua call continuation */
     struct ds2_lua_scope scope = { .prev = ds2_lua_top, .buf = ebp - 0x44u };
     ds2_lua_top = &scope;
     if (setjmp(scope.resume)) {
         ds2_lua_top = scope.prev;
         RECOMP_REGS_IN();
         ds2_lua_report(scope.buf);
-    }"""),
-    (icall, icall + "\n    ds2_lua_top = scope.prev;"),
-    (jump, jump + r"""
+    }"""
+
+icall_code = """
+    /* DS2_LUA_SCOPE_END: normal return from protected Lua call */
+    ds2_lua_top = scope.prev;"""
+
+jump_code = r"""
+    /* DS2_LUA_LONGJMP: return through the native continuation */
     if (!ds2_lua_top || ds2_lua_top->buf != edx || !eax ||
         MEM32(edx) != ebp || MEM32(edx + 16) + 4 != esp ||
         MEM32(edx + 20) != RECOMP_RETADDR)
         void_fatal("unmatched DS2 Lua continuation buf=%08x fp=%08x sp=%08x", edx, ebp, esp);
     RECOMP_REGS_OUT();
-    longjmp(ds2_lua_top->resume, 1);"""),
-]
-if 'struct ds2_lua_scope' in source:
-    if not all(new in source for _, new in edits):
-        raise SystemExit("stale Lua continuation patch: relift this unit first")
-    print("Lua continuation matches")
+    longjmp(ds2_lua_top->resume, 1);"""
+
+def replace_once(text, pattern, replacement, label):
+    matches = list(re.finditer(pattern, text, re.MULTILINE | re.IGNORECASE))
+    if len(matches) != 1:
+        raise SystemExit(f"Lua continuation patch: expected one {label} marker, found {len(matches)}")
+    match = matches[0]
+    return text[:match.end()] + replacement + text[match.end():]
+
+if "DS2_LUA_SCOPE_BEGIN" in source:
+    required = ("DS2_LUA_SCOPE_BEGIN", "DS2_LUA_SCOPE_END", "DS2_LUA_LONGJMP")
+    if not all(marker in source for marker in required):
+        raise SystemExit("partial/stale Lua continuation patch; regenerate functions_0629.c")
+    print("Lua continuation already installed")
 else:
-    for old, new in edits:
-        if source.count(old) != 1:
-            raise SystemExit("changed lift, review "+old)
-        source = source.replace(old,new)
-    path.write_bytes(source.encode())
-    print("Lua continuation installed at 013ED523 / 013ED4DB")
+    include = '#include "functions.h"'
+    if source.count(include) != 1:
+        raise SystemExit(f"Lua continuation patch: expected one functions.h include, found {source.count(include)}")
+    source = source.replace(include, '#include <setjmp.h>\n' + include + '\n' + header, 1)
+
+    # Match the stable guest instruction-address comments, not the lifter's
+    # C expression spelling (RECOMP_CALL, direct call, or protocol variant).
+    source = replace_once(
+        source,
+        r'^[ \t]*[^\r\n]*?/\*\s*0x013ED523:\s*call\s+0x143b5b4\s*\*/[ \t]*$',
+        lambda_match if False else saved_code,
+        "guest call 0x013ED523",
+    )
+    source = replace_once(
+        source,
+        r'^[ \t]*[^\r\n]*?/\*\s*0x013ED537:\s*call\s+dword ptr\s*\[ebp\s*\+\s*0xc\]\s*\*/[ \t]*$',
+        icall_code,
+        "guest indirect call 0x013ED537",
+    )
+    source = replace_once(
+        source,
+        r'^[ \t]*[^\r\n]*?/\*\s*0x013ED4DB:\s*call\s+0x143b500\s*\*/[ \t]*$',
+        jump_code,
+        "guest longjmp call 0x013ED4DB",
+    )
+    path.write_bytes(source.encode("utf8"))
+    print("Lua continuation installed using guest instruction-address markers")
