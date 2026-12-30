@@ -71,16 +71,29 @@ def patch_all(matches):
                     raise ValueError(
                         f"expected one PUSH32 on {path.name}:{index + 1} for {address}: {line.rstrip()}"
                     )
-                following = next(
-                    (item for item in lines[index + 1:index + 5] if item.strip()), ""
-                )
-                if not re.search(
-                    rf"PUSH32\(esp,\s*0x{re.escape(key)}u?\s*\)",
-                    following,
-                    re.IGNORECASE,
-                ):
+                # AOT emits instruction comments and occasional bookkeeping lines
+                # between the literal value push and its settings-key push. Validate
+                # the numeric key, not its textual zero-padding, in a bounded window.
+                key_value = int(key, 16)
+                key_pushes = []
+                context = lines[index + 1:index + 17]
+                for offset, candidate in enumerate(context, index + 2):
+                    for pushed in PUSH.finditer(candidate):
+                        operand_text = pushed.group(2).strip()
+                        try:
+                            numeric = int(operand_text.rstrip("uUlL"), 0)
+                        except ValueError:
+                            continue
+                        if numeric == key_value:
+                            key_pushes.append((offset, candidate.rstrip()))
+                if len(key_pushes) != 1:
+                    nearby = "\\n".join(
+                        f"{index + n + 2}: {row.rstrip()}"
+                        for n, row in enumerate(context)
+                    )
                     raise ValueError(
-                        f"settings key mismatch after {address} in {path.name}:{index + 1}"
+                        f"expected exactly one settings key 0x{key} after {address} "
+                        f"in {path.name}:{index + 1}; found {len(key_pushes)}\\n{nearby}"
                     )
                 call = calls[0]
                 operand = call.group(2).strip()
