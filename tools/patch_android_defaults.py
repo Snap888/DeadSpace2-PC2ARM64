@@ -72,7 +72,9 @@ def patch_all(matches):
                         f"expected one PUSH32 on {path.name}:{index + 1} for {address}: {line.rstrip()}"
                     )
                 # AOT emits instruction comments and occasional bookkeeping lines
-                # between the literal value push and its settings-key push. Validate
+                # between the literal value push and its settings-key push. Stop at
+                # the first matching key so later dynamic setters are not conflated.
+                # Validate
                 # the numeric key, not its textual zero-padding, in a bounded window.
                 key_value = int(key, 16)
                 key_pushes = []
