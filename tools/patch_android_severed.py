@@ -93,13 +93,17 @@ for address, first, code in [
     anchor = f"L_{address}:\n" + first
     patched = f"L_{address}:\n" + code + first
     hits = []
+    patched_count = 0
     for source_path in sources:
         source_text = source_path.read_text(encoding="utf8")
-        if patched in source_text:
-            continue
+        patched_count += source_text.count(patched)
         count = source_text.count(anchor)
         if count:
             hits.append((source_path, source_text, count))
+    if patched_count == 1:
+        continue
+    if patched_count > 1:
+        raise ValueError(f"DS2 intro patch {address}: duplicate patched instruction block")
     total = sum(item[2] for item in hits)
     if total != 1:
         sample = ", ".join(f"{p.relative_to(generated)}={n}" for p, _, n in hits[:8])
