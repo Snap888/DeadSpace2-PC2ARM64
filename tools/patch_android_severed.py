@@ -91,7 +91,7 @@ for address, first, code in [
 """),
 ]:
     anchor = f"L_{address}:\n" + first
-    insert_before(anchor, f"L_{address}:\n" + code + first, f"DS2 intro patch {address}")
+    insert_before(anchor, code, f"DS2 intro patch {address}")
 
 # Preserve rapid direction changes in the current input-history time slot.
 controller_anchor = (
