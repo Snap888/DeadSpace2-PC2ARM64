@@ -5,8 +5,10 @@ import sys
 
 root = Path(sys.argv[1]) / "deadspace2"
 updates = [
-    ("00434CB3", "1280", "01AACB40", 4),
-    ("00434CC4", "720", "01AACB30", 4),
+    # Verified from the exact AOT archive: only these literal defaults are patched.
+    # Dynamic setters at 00A339D5/00A339E6 and 0107BA66/0107BA75 remain untouched.
+    ("00A3337D", "1280", "01AACB40", 1),
+    ("00A33392", "720", "01AACB30", 1),
     ("010B4E04", "1", "01B75D64", 1),
 ]
 MARKER = re.compile(
