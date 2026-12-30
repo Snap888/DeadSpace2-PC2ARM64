@@ -319,19 +319,18 @@ def generated_sources(folder):
             if not bundle_path.is_file():
                 raise ValueError(f"Missing executable and offline AOT manifest: {bundle_path}")
             bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
+            # validate_aot_bundle.py owns the complete offline-manifest contract.
+            # The pack-only Termux archive intentionally omits disassembler/tool
+            # provenance and generated_modules; hashes below bind the actual outputs.
             expected = {
                 "format": 2,
                 "project": "Snap888/DeadSpace2-PC2ARM64",
                 "game_executable_sha256": spec["sha256"],
-                "disassembler_patch": "ds2-low-memory-v1",
-                "capstone_version": "5.0.7",
                 "game_executable_included": False,
                 "game_assets_included": False,
             }
             if any(bundle.get(key) != value for key, value in expected.items()):
                 raise ValueError(f"Offline AOT manifest does not match the configured executable: {name}")
-            if name not in bundle.get("generated_modules", []):
-                raise ValueError(f"Offline AOT manifest does not include module: {name}")
             checks = {
                 "generated_report_sha256": report_path,
                 "modules_sha256": folder / "modules.inc",
