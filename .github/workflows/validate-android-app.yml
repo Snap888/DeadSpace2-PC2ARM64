@@ -13,6 +13,8 @@ on:
       - "tools/prepare_globals.py"
       - "ext/android-port-build/tools/build_android.py"
       - "ext/android-port-build/tools/build_apk.py"
+      - "ext/android-port-native-libs/tools/build_vkd3d.py"
+      - "ext/android-port-native-libs/dependencies-vkd3d.json"
       - "ext/android-port-launcher/**"
       - ".github/workflows/validate-android-app.yml"
       - ".github/workflows/build-apk.yml"
