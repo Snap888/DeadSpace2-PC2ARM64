@@ -21,8 +21,16 @@ def patch_unit(path: Path, address: str, value: str, key: str, expected: int) ->
     matches = [i for i, line in enumerate(lines)
                if re.search(rf"/\*\s*(?:0x{re.escape(address)}:|Android fallback at {re.escape(address)}:)", line, re.IGNORECASE)]
     if len(matches) != expected:
+        # Generated recomp output can spell instruction annotations differently.
+        # Emit bounded context for the target guest address so format drift is diagnosable.
+        hits = [i for i, line in enumerate(lines)
+                if address.lower() in line.lower()]
+        context = "\\n".join(
+            f"{i + 1}: {lines[i].rstrip()}" for i in hits[:8]
+        ) or "<guest address not present in this translation unit>"
         raise ValueError(
-            f"expected {expected} instruction marker(s) for {address} in {path}, found {len(matches)}"
+            f"expected {expected} instruction marker(s) for {address} in {path}, "
+            f"found {len(matches)}; raw address hits={len(hits)}\\n{context}"
         )
 
     changed = False
